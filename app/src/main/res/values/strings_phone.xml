@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_a11y_label">Antigravity 手机操控</string>
+    <string name="phone_a11y_description">允许 Antigravity 通过无障碍服务读取当前界面元素并执行点击、输入与滑动操作。运行时始终显示深色悬浮窗，可随时暂停、插话或停止。</string>
+</resources>

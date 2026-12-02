@@ -1,0 +1,271 @@
+{
+  "core": {
+    "path": "/app/applet/yhoanes/build/staging/language_server",
+    "sha256_final": "9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508",
+    "sha256_initial": "9bb72c71c5e52ee8d13a76b694e41618f5ebae5fb28b50ae0a1e749f57255083",
+    "size": 216421040,
+    "version": "go1.28-20261102-RC01 cl/1012564305 +298f53e483 X:fieldtrack,boringcrypto,nogolistexportnewformat"
+  },
+  "generated_at": "2026-11-27T16:56:06Z",
+  "groups": [
+    {
+      "changed": 10,
+      "description": "Force eligibility/auth/voice gate bits (CLI + EnterpriseAuthValidator + VoiceRelay).",
+      "expected_counts": {
+        "cli": 2,
+        "manager": 1,
+        "sbox_avail": 1,
+        "sbox_init": 1,
+        "sbox_prep": 1,
+        "voice_allowed": 1,
+        "voice_cfg_s1": 1,
+        "voice_cfg_s2": 1,
+        "voice_relay": 1
+      },
+      "file": "gates",
+      "group": "eligibility",
+      "id": "eligibility",
+      "messages": [
+        "patched"
+      ],
+      "observed_counts": {
+        "cli": {
+          "patched": 0,
+          "raw": 2
+        },
+        "manager": {
+          "patched": 0,
+          "raw": 1
+        },
+        "sbox_avail": {
+          "patched": 0,
+          "raw": 1
+        },
+        "sbox_init": {
+          "patched": 0,
+          "raw": 1
+        },
+        "sbox_prep": {
+          "patched": 0,
+          "raw": 1
+        },
+        "voice_allowed": {
+          "patched": 0,
+          "raw": 1
+        },
+        "voice_cfg_s1": {
+          "patched": 0,
+          "raw": 1
+        },
+        "voice_cfg_s2": {
+          "patched": 0,
+          "raw": 1
+        },
+        "voice_relay": {
+          "patched": 0,
+          "raw": 1
+        }
+      },
+      "offsets": {
+        "cli_patched": [],
+        "cli_raw": [
+          "0x5c0320c",
+          "0x81beb34"
+        ],
+        "manager_patched": [],
+        "manager_raw": [
+          "0x7d498b0"
+        ],
+        "sbox_avail_patched": [],
+        "sbox_avail_raw": [
+          "0x6337dd0"
+        ],
+        "sbox_init_patched": [],
+        "sbox_init_raw": [
+          "0x6337bc0"
+        ],
+        "sbox_prep_patched": [],
+        "sbox_prep_raw": [
+          "0x6b5a048"
+        ],
+        "voice_allowed_patched": [],
+        "voice_allowed_raw": [
+          "0x83c998c"
+        ],
+        "voice_cfg_s1_patched": [],
+        "voice_cfg_s1_raw": [
+          "0x7a83078"
+        ],
+        "voice_cfg_s2_patched": [],
+        "voice_cfg_s2_raw": [
+          "0x7a831c4"
+        ],
+        "voice_relay_patched": [],
+        "voice_relay_raw": [
+          "0x83c98ec"
+        ]
+      },
+      "state": "patched"
+    },
+    {
+      "changed": 2,
+      "description": "Retarget faccessat2(439)->faccessat(48) and fchmodat2(452)->fchmodat(53).",
+      "elves": [
+        {
+          "elf_base": "0x0",
+          "functions": {
+            "syscall.faccessat2": {
+              "entry": "0x573dce0",
+              "mov_offset": "0x573de14",
+              "new_count": 0,
+              "old_count": 1,
+              "present": true,
+              "size": 320,
+              "state": "patch"
+            },
+            "syscall.fchmodat2": {
+              "entry": "0x573df50",
+              "mov_offset": "0x573e084",
+              "new_count": 0,
+              "old_count": 1,
+              "present": true,
+              "size": 320,
+              "state": "patch"
+            }
+          },
+          "is_primary": true,
+          "kind": "go",
+          "pclntab": {
+            "nfunc": 175621,
+            "offset": "0x16b01f0"
+          },
+          "region_end": "0xaedcad3",
+          "text": {
+            "offset": "0x5695000",
+            "size": "0x33c2530"
+          }
+        },
+        {
+          "elf_base": "0xaedcad3",
+          "is_primary": false,
+          "kind": "elf, no Go pclntab (skipped)",
+          "region_end": "0xce652b0",
+          "text": {
+            "offset": "0xb0fedf3",
+            "size": "0x2d5eb8"
+          }
+        }
+      ],
+      "expected": {
+        "helper_go_elfs": {
+          "faccessat2": 1
+        },
+        "main": {
+          "faccessat2": 1,
+          "fchmodat2": 1
+        }
+      },
+      "file": "syscalls",
+      "group": "seccomp",
+      "id": "seccomp",
+      "messages": [
+        "go elf @0x0: .text@0x5695000 pclntab@0x16b01f0 nfunc=175621",
+        "syscall.faccessat2 @0x573de14: patched 439 -> 48",
+        "syscall.fchmodat2 @0x573e084: patched 452 -> 53"
+      ],
+      "offsets": {
+        "elf_0x0": {
+          "syscall.faccessat2": "0x573de14",
+          "syscall.fchmodat2": "0x573e084"
+        }
+      },
+      "state": "patched"
+    },
+    {
+      "changed": 1,
+      "description": "Relative resolver path; /etc/resolv.conf -> etc//resolv.conf.",
+      "expected_counts": {
+        "clean": 1
+      },
+      "file": "resolv",
+      "group": "resolv",
+      "id": "resolv",
+      "messages": [],
+      "observed_counts": {
+        "clean": 1,
+        "rejected": 0,
+        "replacement": 0
+      },
+      "offsets": {
+        "clean": [
+          "0x4b82392"
+        ],
+        "rejected": [],
+        "replacement": []
+      },
+      "state": "patched"
+    },
+    {
+      "changed": 1,
+      "description": "Preserve LD_PRELOAD SIGILL handler by skipping Go rt_sigaction for SIGILL (4).",
+      "expected_counts": {
+        "raw": 1
+      },
+      "file": "sigill",
+      "group": "sigill",
+      "id": "sigill",
+      "messages": [],
+      "observed_counts": {
+        "raw": 1,
+        "replacement": 0
+      },
+      "offsets": {
+        "raw": [
+          "0x572a440"
+        ],
+        "replacement": []
+      },
+      "state": "patched"
+    },
+    {
+      "changed": 2,
+      "description": "Ensure ARMv8.0-A preinit compatibility via dynamic .preinit_array resolution.",
+      "expected_counts": {
+        "cpu_feature": 1,
+        "preinit_atomic": 1
+      },
+      "file": "failfast",
+      "group": "failfast",
+      "id": "failfast",
+      "messages": [],
+      "observed_counts": {
+        "cpu_feature": {
+          "raw": 1,
+          "replacement": 0
+        },
+        "preinit_atomic": {
+          "raw": 1,
+          "replacement": 0
+        }
+      },
+      "offsets": {
+        "atomic_raw": [
+          "0x8a298a8"
+        ],
+        "atomic_replacement": [],
+        "cpu_raw": [
+          "0x89c3ab0"
+        ],
+        "cpu_replacement": []
+      },
+      "state": "patched"
+    }
+  ],
+  "mode": {
+    "allow_missing": false,
+    "dry_run": false,
+    "verify": false
+  },
+  "ok": true,
+  "schema": 1
+}

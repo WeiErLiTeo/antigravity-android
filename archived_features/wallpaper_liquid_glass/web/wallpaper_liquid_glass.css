@@ -1,0 +1,473 @@
+/* Archived from yhoanes/web/agy_ru.css (v2.34.21 -> v2.37.0 cleanup) */
+#agy-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--background, #18181c);
+}
+#agy-wallpaper-layer img,
+#agy-wallpaper-layer video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: var(--agy-wp-opacity, 0.35);
+  filter: blur(var(--agy-wp-blur, 0px));
+  transform: scale(var(--agy-wp-scale, 1));
+  transform-origin: center center;
+}
+html[data-agy-has-wallpaper="1"],
+html[data-agy-has-wallpaper="1"] body {
+  background-color: transparent !important;
+  background: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] #root {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] #root > div,
+html[data-agy-has-wallpaper="1"] #root main,
+html[data-agy-has-wallpaper="1"] #root .bg-background:not([role="dialog"]):not([data-testid="bottom-sheet"]):not([data-testid="agent-input-box"]):not(.agy-user-bubble):not(.md-sticky-message-bleed):not([data-testid="in-tab-sidebar-overlay"]):not([data-testid="tab-file-tree-sidebar"]):not([data-agy-embedded-cust="1"]) {
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] .md-table-bleed .md-sticky-message-bleed,
+html[data-agy-has-wallpaper="1"] .md-table-bleed .md-sticky-message-bleed::before {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] .md-table-bleed .md-sticky-message-bleed::after {
+  display: none !important;
+}
+
+/* ---- Wallpaper-ONLY UI Polish (100% inactive when wallpaper is off) ----- */
+/* 1. Top header bar: completely transparent, zero rectangular strip, soft text/icon legibility shadow */
+html[data-agy-has-wallpaper="1"] div:has(> div > [data-testid="mobile-back-to-home"]),
+html[data-agy-has-wallpaper="1"] div:has(> div > [data-testid="mobile-search-conversations"]) {
+  position: relative;
+  z-index: 20;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-agy-has-wallpaper="1"].dark div:has(> div > [data-testid="mobile-back-to-home"]) :is(button, a, span, h1, h2, div),
+html[data-agy-has-wallpaper="1"].dark div:has(> div > [data-testid="mobile-search-conversations"]) :is(button, a, span, h1, h2, div) {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) div:has(> div > [data-testid="mobile-back-to-home"]) :is(button, a, span, h1, h2, div),
+html[data-agy-has-wallpaper="1"]:not(.dark) div:has(> div > [data-testid="mobile-search-conversations"]) :is(button, a, span, h1, h2, div) {
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.65);
+}
+html[data-agy-has-wallpaper="1"].dark div:has(> div > [data-testid="mobile-back-to-home"]) svg,
+html[data-agy-has-wallpaper="1"].dark div:has(> div > [data-testid="mobile-search-conversations"]) svg {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) div:has(> div > [data-testid="mobile-back-to-home"]) svg,
+html[data-agy-has-wallpaper="1"]:not(.dark) div:has(> div > [data-testid="mobile-search-conversations"]) svg {
+  filter: drop-shadow(0 1px 3px rgba(255, 255, 255, 0.65));
+}
+
+/* 2. Disable sticky top-right user prompt ONLY when wallpaper/video is active */
+html[data-agy-has-wallpaper="1"] div[role="article"]:has(> .md-sticky-message-bleed),
+html[data-agy-has-wallpaper="1"] .sticky:has(.md-sticky-message-bleed) {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+}
+
+/* 3. Remove hardcoded 48px bottom dark gradient bar & apply smooth edge scroll fade mask */
+html[data-agy-has-wallpaper="1"] [style*="linear-gradient(to top, var(--background), transparent)"].pointer-events-none,
+html[data-agy-has-wallpaper="1"] div.absolute.bottom-0.pointer-events-none[style*="height: 48px"][style*="linear-gradient"] {
+  display: none !important;
+  background: transparent !important;
+  background-image: none !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="autoscroll-viewport"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 calc(100% - 14px), transparent 100%);
+}
+
+/* 4. Message bubbles, AI cards, inline code, action bar & composer layout */
+html[data-agy-has-wallpaper="1"] .agy-user-bubble-frame {
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="user-input-step"] img {
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
+  box-shadow: 0 3px 12px -3px rgba(0, 0, 0, 0.30) !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="agent-response"]:has([data-step-list]:not(:empty)),
+html[data-agy-has-wallpaper="1"] [data-testid="agent-response"]:has([data-step-rows]:not(:empty)) {
+  border-radius: 16px !important;
+  padding: 10px 13px !important;
+  box-sizing: border-box !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="agent-response"] :not(pre) > code {
+  background: color-mix(in srgb, var(--background) 38%, color-mix(in srgb, var(--foreground) 16%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent) !important;
+  word-break: normal !important;
+  overflow-wrap: anywhere !important;
+  box-decoration-break: clone !important;
+  -webkit-box-decoration-break: clone !important;
+  padding: 1px 5px !important;
+  border-radius: 6px !important;
+}
+html[data-agy-has-wallpaper="1"].dark [data-testid="agent-response"] + div {
+  opacity: 0.92;
+  color: rgba(244, 245, 248, 0.88) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) [data-testid="agent-response"] + div {
+  opacity: 0.92;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.72);
+}
+
+html[data-agy-has-wallpaper="1"] [data-testid="agent-input-box"],
+html[data-agy-has-wallpaper="1"] div:has(> [data-testid="agent-input-box"]),
+html[data-agy-has-wallpaper="1"] #agy-pulse-dock-row,
+html[data-agy-has-wallpaper="1"] #agy-pulse-strip {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="agent-input-box"] .surface-composer {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border: none !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="agent-input-box"] .surface-composer > .surface-composer-card {
+  border-radius: 20px !important;
+}
+
+/* 4A. Native GLES 3.0 QuartzCore Liquid Glass active: let native optical refraction + blur render underneath */
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] .agy-user-bubble,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] body[data-agy-theme] .agy-user-bubble,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] body[data-agy-theme].dark .agy-user-bubble,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] [data-testid="agent-response"]:has([data-step-list]:not(:empty)),
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] [data-testid="agent-response"]:has([data-step-rows]:not(:empty)),
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] [data-testid="agent-input-box"] .surface-composer > .surface-composer-card,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] .agy-scroll-bottom,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] #agy-pulse-pill {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"].dark [data-testid="agent-response"],
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"].dark .agy-user-bubble,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"].dark [data-testid="agent-input-box"] .surface-composer-card,
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"].dark #agy-pulse-pill {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+}
+
+/* 4B. CSS Clear-Glass Fallback (only when native GLES 3.0 glass is unavailable) */
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) .agy-user-bubble {
+  background: color-mix(in srgb, var(--primary, #38bdf8) 12%, color-mix(in srgb, var(--background) 48%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
+  box-shadow:
+    0 4px 14px -4px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) [data-testid="agent-response"]:has([data-step-list]:not(:empty)),
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) [data-testid="agent-response"]:has([data-step-rows]:not(:empty)) {
+  background: color-mix(in srgb, var(--background) 42%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+  box-shadow:
+    0 4px 16px -6px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) [data-testid="agent-input-box"] .surface-composer > .surface-composer-card {
+  background: color-mix(in srgb, var(--background) 52%, transparent) !important;
+  background-color: color-mix(in srgb, var(--background) 52%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent) !important;
+  box-shadow:
+    0 8px 24px -8px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) #agy-pulse-pill {
+  background: color-mix(in srgb, var(--background) 48%, transparent) !important;
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent) !important;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* 5. Full-Interface Transparency when custom wallpaper/video is active (100% normal opaque when off) */
+html[data-agy-has-wallpaper="1"] :is(
+  .agy-shell,
+  .agy-sheet,
+  .agy-inset-shell,
+  .agy-home,
+  [data-main-content-body],
+  [data-side-panel-body],
+  [class*="bg-[var(--shell-canvas)]"]
+) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] .bg-sidebar:not(.z-50),
+html[data-agy-has-wallpaper="1"] .agy-titlebar.bg-sidebar {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] .agy-home .agy-tip-card {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) .agy-home .agy-tip-card {
+  background: color-mix(in srgb, var(--background) 46%, transparent) !important;
+  border-color: color-mix(in srgb, var(--foreground) 15%, transparent) !important;
+  box-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.20) !important;
+}
+html[data-agy-has-wallpaper="1"].dark .agy-home :is(h1, h2, h3, .home-greeting-title) {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.52);
+}
+html[data-agy-has-wallpaper="1"] [data-testid="sidecar-iframe-slot"],
+html[data-agy-has-wallpaper="1"] [data-testid="mcp-app-frame-slot"],
+html[data-agy-has-wallpaper="1"] [data-testid="sidecar-iframe-slot"] iframe,
+html[data-agy-has-wallpaper="1"] [data-testid="mcp-app-frame-slot"] iframe {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] [data-hoisted-slot-rim] {
+  display: none !important;
+}
+
+html[data-agy-has-wallpaper="1"] [data-testid="terminal-surface"],
+html[data-agy-has-wallpaper="1"] [data-testid="terminal-active"],
+html[data-agy-has-wallpaper="1"] [data-testid="terminal-surface"] :is(.terminal, .xterm, .xterm-viewport, .xterm-screen, .xterm-scrollable-element, .xterm-screen canvas) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 5A. Outer sheets, sidebars, Overview & Settings: transparent over native GL glass, frosted tint in fallback */
+html[data-agy-has-wallpaper="1"][data-agy-native-glass="1"] :is(
+  [data-testid="sidebar-popover-backdrop"] + [role="dialog"],
+  [data-testid="aux-popover"] > .z-\[6000\],
+  [data-testid="side-panel-popover"] > .z-\[6000\],
+  [data-testid="bottom-sheet"]:not(.agy-compact-sheet),
+  [data-testid="overview-panel-host-overlay"],
+  [role="dialog"]:not([data-testid="sidebar-popover-backdrop"] + [role="dialog"]):not([data-testid="bottom-sheet"]):not([data-testid="overview-panel-host-overlay"]),
+  [data-radix-dialog-content],
+  .agy-dialog.settings-modal-container,
+  .agy-mcp-modal,
+  .agy-cust-modal
+) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-agy-has-wallpaper="1"]:not([data-agy-native-glass="1"]) :is(
+  [data-testid="sidebar-popover-backdrop"] + [role="dialog"],
+  [data-testid="aux-popover"] > .z-\[6000\],
+  [data-testid="side-panel-popover"] > .z-\[6000\],
+  [data-testid="bottom-sheet"]:not(.agy-compact-sheet),
+  [data-testid="overview-panel-host-overlay"],
+  .agy-dialog.settings-modal-container
+) {
+  background: var(--agy-sheet-surface, rgba(24, 24, 28, 0.62)) !important;
+  background-color: var(--agy-sheet-surface, rgba(24, 24, 28, 0.62)) !important;
+  border-color: color-mix(in srgb, var(--foreground) 15%, transparent) !important;
+}
+
+/* Floating menus, action sheets & selects sit OVER DOM text (code/chat) where GLES glass cannot blur sibling DOM; keep legible frosted surface */
+html[data-agy-has-wallpaper="1"] :is(
+  [data-testid="bottom-sheet"].agy-compact-sheet,
+  [role="menu"],
+  [data-select-popup],
+  [data-mention-menu],
+  [data-testid="context-menu-popup"],
+  [data-radix-menu-content],
+  [data-radix-select-content],
+  .agy-pv-ddlist,
+  #agy-shield,
+  #agy-subagents-popover,
+  #agy-font-dropdown
+) {
+  background: rgba(24, 26, 34, 0.88) !important;
+  background-color: rgba(24, 26, 34, 0.88) !important;
+  border: 1px solid var(--agy-glass-border, rgba(255, 255, 255, 0.16)) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) :is(
+  [data-testid="bottom-sheet"].agy-compact-sheet,
+  [role="menu"],
+  [data-select-popup],
+  [data-mention-menu],
+  [data-testid="context-menu-popup"],
+  [data-radix-menu-content],
+  [data-radix-select-content],
+  .agy-pv-ddlist,
+  #agy-shield,
+  #agy-subagents-popover,
+  #agy-font-dropdown
+) {
+  background: rgba(250, 250, 253, 0.92) !important;
+  background-color: rgba(250, 250, 253, 0.92) !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16) !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="overview-panel-host-overlay"] :is(.bg-card, .bg-background) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Strip opaque inner .bg-background / .surface-opaque shells inside transparent Settings & Drawers */
+html[data-agy-has-wallpaper="1"] :is(
+  [data-testid="bottom-sheet"]:not(.agy-compact-sheet),
+  [data-testid="overview-panel-host-overlay"],
+  .settings-modal-container,
+  [data-testid="sidebar-popover-backdrop"] + [role="dialog"],
+  [data-testid="aux-popover"] > .z-\[6000\],
+  [data-testid="side-panel-popover"] > .z-\[6000\]
+) :is(.bg-background, .surface-opaque):not(.z-50):not([data-testid="in-tab-sidebar-overlay"]):not(button):not([role="switch"]):not(input):not(textarea):not(select) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="tab-file-tree-sidebar"] {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+/* Overlapping sub-drawers (in-tab file tree over code & mobile Settings nav): dim covered sibling code + clear frosted drawer surface */
+html[data-agy-has-wallpaper="1"] div:has(> [data-testid="in-tab-sidebar-overlay"]:not(.hidden)) > .isolate {
+  opacity: 0.12 !important;
+  pointer-events: none !important;
+  transition: opacity 120ms ease !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="in-tab-sidebar-scrim"] {
+  background: rgba(0, 0, 0, 0.48) !important;
+  background-color: rgba(0, 0, 0, 0.48) !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="in-tab-sidebar-overlay"],
+html[data-agy-has-wallpaper="1"] .settings-modal-container .surface-opaque.bg-sidebar.z-50,
+html[data-agy-has-wallpaper="1"] [data-testid="bottom-sheet"] .surface-opaque.bg-sidebar.z-50 {
+  background: rgba(22, 24, 32, 0.82) !important;
+  background-color: rgba(22, 24, 32, 0.82) !important;
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) :is(
+  [data-testid="in-tab-sidebar-overlay"],
+  .settings-modal-container .surface-opaque.bg-sidebar.z-50,
+  [data-testid="bottom-sheet"] .surface-opaque.bg-sidebar.z-50
+) {
+  background: rgba(248, 249, 252, 0.90) !important;
+  background-color: rgba(248, 249, 252, 0.90) !important;
+}
+
+/* 5B. Inner cards & tabs across Settings, Providers, Customizations, MCP, Extensions, Tools, Dictation, Sidebars */
+html[data-agy-has-wallpaper="1"] .agy-tools .agy-t-bar {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-agy-has-wallpaper="1"] :is(
+  .agy-tools .agy-t-group,
+  .agy-tools .agy-t-card,
+  .agy-tools .agy-t-job,
+  .agy-providers .agy-pv-card,
+  .agy-dictation .agy-dc-master,
+  .agy-dictation .agy-dc-opt,
+  .agy-mcp .agy-mcp-banner,
+  .agy-mcp .agy-mcp-tabs,
+  .agy-mcp .agy-mcp-group,
+  .agy-mcp .agy-mcp-card,
+  .agy-mcp .agy-mcp-utcp-hero,
+  .agy-mcp .agy-mcp-utcp-preset-card,
+  .agy-cust .agy-cust-banner,
+  .agy-cust .agy-cust-tabs,
+  .agy-cust .agy-cust-group,
+  .agy-cust .agy-cust-card,
+  .agy-cust .agy-cust-preset-card,
+  .bg-warning-background
+) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  border-color: color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+}
+html[data-agy-has-wallpaper="1"] :is(.agy-mcp-tab.active, .agy-cust-tab.active) {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+}
+html[data-agy-has-wallpaper="1"] :is(
+  [data-testid="bottom-sheet"],
+  [data-testid="overview-panel-host-overlay"],
+  .settings-modal-container,
+  [data-testid="sidebar-popover-backdrop"] + [role="dialog"],
+  [data-testid="aux-popover"] > .z-\[6000\],
+  [data-testid="side-panel-popover"] > .z-\[6000\]
+) :is(div, section, article, aside, nav, pre):is(.bg-card, .bg-secondary, .bg-muted, .bg-sidebar-muted) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+}
+html[data-agy-has-wallpaper="1"] :is(
+  [data-testid="bottom-sheet"],
+  [data-testid="overview-panel-host-overlay"],
+  .settings-modal-container,
+  [data-testid="sidebar-popover-backdrop"] + [role="dialog"],
+  [data-testid="aux-popover"] > .z-\[6000\],
+  [data-testid="side-panel-popover"] > .z-\[6000\]
+) :is(.bg-sidebar-secondary, [aria-selected="true"], [data-state="active"]) {
+  background-color: color-mix(in srgb, var(--primary, #38bdf8) 14%, transparent) !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="bottom-sheet"]:has([data-testid*="model-selector"]) :is(.bg-card, .bg-popover) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 5C. Scrim backdrops & clean hide/mask of covered chat/composer when drawers, overview popover, or model selector are open */
+html[data-agy-has-wallpaper="1"] :is(
+  [data-testid="bottom-sheet-backdrop"]:not(.agy-compact-backdrop),
+  [data-testid="sidebar-popover-backdrop"],
+  [data-testid="overview-panel-overlay-backdrop"],
+  .settings-modal-backdrop:not(.bg-transparent),
+  [data-testid="side-panel-popover"] > .z-\[5999\],
+  .agy-mcp-modal-overlay,
+  .agy-cust-modal-overlay
+) {
+  background: rgba(0, 0, 0, 0.38) !important;
+  background-color: rgba(0, 0, 0, 0.38) !important;
+}
+html[data-agy-has-wallpaper="1"]:not(.dark) :is(
+  [data-testid="bottom-sheet-backdrop"]:not(.agy-compact-backdrop),
+  [data-testid="sidebar-popover-backdrop"],
+  [data-testid="overview-panel-overlay-backdrop"],
+  .settings-modal-backdrop:not(.bg-transparent),
+  [data-testid="side-panel-popover"] > .z-\[5999\],
+  .agy-mcp-modal-overlay,
+  .agy-cust-modal-overlay
+) {
+  background: rgba(0, 0, 0, 0.22) !important;
+  background-color: rgba(0, 0, 0, 0.22) !important;
+}
+html[data-agy-has-wallpaper="1"] [data-testid="overview-panel-host"]:has(> [data-testid="overview-panel-host-overlay"]:not([data-ending-style])) > div:first-child,
+html[data-agy-has-wallpaper="1"] body:has([data-testid="overview-panel-host-overlay"]:not([data-ending-style])) :is([data-testid="autoscroll-viewport"], [data-testid="agent-input-box"], #agy-pulse-dock-row) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 110ms ease !important;
+}
+html[data-agy-has-wallpaper="1"][data-agy-ms-open="1"] :is([data-testid="agent-input-box"], #agy-pulse-dock-row) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 90ms ease !important;
+}
+html[data-agy-has-wallpaper="1"][data-agy-ms-open="1"] [data-testid="autoscroll-viewport"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 clamp(0px, calc(var(--agy-ms-top, 100%) - 18px), 100%), transparent clamp(0px, calc(var(--agy-ms-top, 100%) - 2px), 100%)) !important;
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 clamp(0px, calc(var(--agy-ms-top, 100%) - 18px), 100%), transparent clamp(0px, calc(var(--agy-ms-top, 100%) - 2px), 100%)) !important;
+}
+html[data-agy-has-wallpaper="1"][data-agy-modal-cover] [data-testid="side-panel-popover"] > div:first-child,
+html[data-agy-has-wallpaper="1"][data-agy-modal-cover="root"] :is(.agy-home, [data-main-content-body]):not(.z-\[6000\] *):not([role="dialog"] *):not([data-testid="bottom-sheet"] *) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 110ms ease !important;
+}
+

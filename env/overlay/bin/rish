@@ -1,0 +1,95 @@
+#!/system/bin/sh
+BASEDIR=$(dirname "$0")
+
+# Fast path: use in-app Shizuku Binder bridge (zero broadcast timeout) for -c / command mode
+if [ "$#" -ge 1 ]; then
+  _AGY_CMD=""
+  if [ "$1" = "-c" ] && [ "$#" -ge 2 ]; then
+    shift
+    _AGY_CMD="$*"
+  elif [ "$1" != "-i" ] && [ "$1" != "--interactive" ]; then
+    _AGY_CMD="$*"
+  fi
+  if [ -n "$_AGY_CMD" ]; then
+    _AGY_TOK="${AGY_SHIZUKU_TOKEN:-}"
+    if [ -z "$_AGY_TOK" ]; then
+      for _tf in "/data/user/0/com.agy/files/runtime/.shizuku_bridge_token" "/data/data/com.agy/files/runtime/.shizuku_bridge_token" "$PREFIX/../runtime/.shizuku_bridge_token"; do
+        if [ -r "$_tf" ]; then
+          _AGY_TOK=$(cat "$_tf" 2>/dev/null)
+          [ -n "$_AGY_TOK" ] && break
+        fi
+      done
+    fi
+    _AGY_PORT="${AGY_SHIZUKU_PORT:-48158}"
+    if [ -n "$_AGY_TOK" ]; then
+      _PY=""
+      for _p in "$PREFIX/bin/python3" /data/user/0/com.agy/files/env/usr/bin/python3 /data/data/com.agy/files/env/usr/bin/python3 "$(command -v python3 2>/dev/null)"; do
+        if [ -n "$_p" ] && [ -x "$_p" ]; then
+          _PY="$_p"
+          break
+        fi
+      done
+      if [ -n "$_PY" ]; then
+        AGY_SHIZUKU_CMD="$_AGY_CMD" AGY_SHIZUKU_TOK="$_AGY_TOK" AGY_SHIZUKU_PORT="$_AGY_PORT" "$_PY" -c '
+import json, os, sys, urllib.request
+cmd = os.environ["AGY_SHIZUKU_CMD"]
+tok = os.environ["AGY_SHIZUKU_TOK"]
+port = os.environ.get("AGY_SHIZUKU_PORT", "48158")
+body = json.dumps({"cmd": cmd, "timeoutMs": 60000}).encode("utf-8")
+req = urllib.request.Request(
+    "http://127.0.0.1:" + port + "/shizuku/exec",
+    data=body,
+    headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+    method="POST",
+)
+try:
+    with urllib.request.urlopen(req, timeout=65) as resp:
+        data = json.loads(resp.read().decode("utf-8", "replace"))
+    if not data.get("bridgeReady"):
+        sys.exit(125)
+    out = data.get("stdout", "")
+    err = data.get("stderr", "")
+    if out:
+        sys.stdout.write(out)
+        sys.stdout.flush()
+    if err:
+        sys.stderr.write(err)
+        sys.stderr.flush()
+    sys.exit(int(data.get("exitCode", 0 if data.get("ok") else 1)))
+except Exception:
+    sys.exit(125)
+'
+        _RC=$?
+        if [ "$_RC" -ne 125 ]; then
+          exit "$_RC"
+        fi
+      fi
+    fi
+  fi
+fi
+
+DEX=""
+for d in "$BASEDIR" "$BASEDIR/../share/rish" "$PREFIX/share/rish" "$PREFIX/../runtime/bin" "/data/user/0/com.agy/files/runtime/bin" "/data/data/com.agy/files/runtime/bin"; do
+  if [ -f "$d/rish_shizuku.dex" ]; then
+    DEX="$d/rish_shizuku.dex"
+    break
+  fi
+done
+if [ -z "$DEX" ]; then
+  echo "rish: rish_shizuku.dex not found" >&2
+  exit 1
+fi
+SDK=$(/system/bin/getprop ro.build.version.sdk 2>/dev/null || echo 0)
+if [ "$SDK" -ge 34 ]; then
+  if [ -w "$DEX" ]; then
+    chmod 400 "$DEX" 2>/dev/null
+  fi
+  if [ -w "$DEX" ]; then
+    echo "Cannot remove the write permission of $DEX." >&2
+    exit 1
+  fi
+fi
+
+# Bundled with the AGY app: default to its own package id.
+[ -z "$RISH_APPLICATION_ID" ] && export RISH_APPLICATION_ID="com.agy"
+exec env -u LD_PRELOAD -u LD_LIBRARY_PATH /system/bin/app_process -Djava.class.path="$DEX" /system/bin --nice-name=rish rikka.shizuku.shell.ShizukuShellLoader "$@"

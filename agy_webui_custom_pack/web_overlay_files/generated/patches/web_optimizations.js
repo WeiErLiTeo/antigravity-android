@@ -1,0 +1,134 @@
+(function(){
+/**
+ * patches/web_optimizations/taps.js - kill the 300ms double-tap delay.
+ */
+'use strict';
+
+function installTaps(doc) {
+  try {
+    var style = doc.createElement('style');
+    style.setAttribute('data-agy', 'web-optimizations');
+    style.textContent =
+      ':where(html,body,button,a,[role="button"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="tab"],input,select,textarea,[contenteditable="true"],[data-testid="agent-input-box"],[data-testid="model-selector-trigger"],code){touch-action:manipulation;}' +
+      ':where([data-testid="chat-container"],.scrollable,[class*="overflow-y-auto"],[data-testid="bottom-sheet"] [class*="overflow-y-auto"],[data-testid="bottom-sheet"] [class*="overflow-auto"]){touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}' +
+      ':where([data-testid="bottom-sheet"] [style*="overflow-x: auto"],[data-testid="bottom-sheet"] [style*="overflow-x:auto"]){touch-action:pan-x pan-y;}';
+    (doc.head || doc.documentElement).appendChild(style);
+  } catch (e) {}
+}
+
+/**
+ * patches/web_optimizations/viewport.js - keep --agy-vvh honest while the
+ * soft keyboard opens.
+ */
+function installViewport(global, doc) {
+  try {
+    if (global.visualViewport) {
+      function syncVv() {
+        var vv = global.visualViewport;
+        if (vv && vv.height && doc.documentElement) {
+          doc.documentElement.style.setProperty(
+            '--agy-vvh', Math.round(vv.height) + 'px');
+        }
+      }
+      global.visualViewport.addEventListener('resize', syncVv, { passive: true });
+      global.visualViewport.addEventListener('scroll', syncVv, { passive: true });
+      syncVv();
+    }
+  } catch (e) {}
+}
+
+/**
+ * patches/web_optimizations/gpu.js - GPU-accelerate scroll/animation surfaces
+ * and isolate layout for lists.
+ */
+function installGpu(doc) {
+  try {
+    if (!doc.querySelector('style[data-agy="gpu-acceleration"]')) {
+      var gpu = doc.createElement('style');
+      gpu.setAttribute('data-agy', 'gpu-acceleration');
+      // Promote ONLY the real scroll containers. Never inline <code>/<pre>:
+      // per-element layers explode on Mali and saturate RenderThread.
+      gpu.textContent =
+        '[data-testid="chat-container"], .scrollable {' +
+        ' -webkit-overflow-scrolling: touch; }' +
+        '.artifact-viewer {' +
+        ' contain: layout style; }' +
+        '[data-testid="agent-turn"], [data-testid="cascade-step"] {' +
+        ' contain: style; }' +
+        '*{ -webkit-tap-highlight-color: transparent; }';
+      (doc.head || doc.documentElement).appendChild(gpu);
+    }
+  } catch (e) {}
+}
+
+/**
+ * patches/web_optimizations/public-api.js - install and expose.
+ */
+var global = window;
+
+if (global.__AG_WEB_OPTIMIZATIONS__) return;
+global.__AG_WEB_OPTIMIZATIONS__ = true;
+
+var doc = global.document;
+if (!doc) return;
+
+installTaps(doc);
+installViewport(global, doc);
+installGpu(doc);
+
+global.__agWebOptimizations = { installed: true };
+
+/**
+ * AgyShade bridge for Android shade notifications + action buttons.
+ */
+try {
+  var _shadeClickCbs = [];
+  global.nativeNotifications = {
+    send: function(opts) {
+      try {
+        if (!opts) return Promise.resolve();
+        // Never disturb the user while the app is open in the foreground
+        if (typeof document !== "undefined" && !document.hidden) return Promise.resolve();
+        var cascadeId = (opts.payload && opts.payload.cascadeId) || opts.id || "";
+        var title = opts.title || "Antigravity";
+        var body = opts.body || "";
+        var id = String(opts.id || "");
+        var isFinished = id.indexOf("agent-finished-") === 0;
+        var needsAction = !isFinished && !!opts.payload &&
+          (opts.payload.needsAction === true || opts.payload.type === "request_action");
+        if (window.AgyShade && typeof window.AgyShade.notify === "function") {
+          window.AgyShade.notify(cascadeId, title, body, !!needsAction);
+        }
+      } catch(e) {
+        console.warn("[AgyShade] send failed", e);
+      }
+      return Promise.resolve();
+    },
+    onClicked: function(cb) {
+      if (typeof cb === "function") _shadeClickCbs.push(cb);
+    },
+    openSystemPreferences: function() {
+      try {
+        if (window.AgyShade && typeof window.AgyShade.openSystemPreferences === "function") {
+          window.AgyShade.openSystemPreferences();
+        }
+      } catch(e) {}
+      return Promise.resolve();
+    },
+    clearNotifications: function() {
+      try {
+        if (window.AgyShade && typeof window.AgyShade.cancelAll === "function") {
+          window.AgyShade.cancelAll();
+        }
+      } catch(e) {}
+      return Promise.resolve();
+    }
+  };
+  global.__agyTriggerNotificationClick = function(cascadeId) {
+    for (var i = 0; i < _shadeClickCbs.length; i++) {
+      try { _shadeClickCbs[i]({ cascadeId: cascadeId }); } catch(e) {}
+    }
+  };
+} catch(e) {}
+
+})();

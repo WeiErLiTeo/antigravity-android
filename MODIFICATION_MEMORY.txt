@@ -1,0 +1,763 @@
+# 项目修改记忆清单 (MODIFICATION_MEMORY)
+# 规则：每次对话/开工前必须先读取本文件，每次完成代码修改并打包后同步更新本文件。
+
+============================================================
+一、项目基础信息与构建规范
+============================================================
+- 活跃工程目录: yhoanes/
+- 贴纸原图素材目录: assets/stickers/ (01.png ~ 40.png，已从根目录整理迁入；原根目录俄语作者参考仓库 Leostryx/ 已删除)
+- 包名: com.agy
+- 当前版本: versionName="2.34.21", versionCode=64 (yhoanes/app/src/main/AndroidManifest.xml)
+- 签名证书: yhoanes/signing/release.jks (SHA-256: a44717e7381d4eddb52a20f153caaf40eb6cc08bdac9e75f4e89e236f58953b6)
+- 构建硬性要求:
+  1. 只编 64 位 (arm64-v8a)，禁止全架构，去除 Debug 版本。
+  2. 必须开启 R8 代码混淆/摇树 (minify) 与资源瘦身 (shrink) 的 Release 打包。
+  3. 每次更新自动递增 versionCode 与 versionName。
+  4. 打包校验通过后，同步输出到根目录 (Antigravity-<ver>-arm64-release.apk)、工作区 (.build-outputs/app-debug.apk、yhoanes/dist/antigravity.apk)，并上传 GoFile 给直链。
+
+============================================================
+二、已完成的全部修改记录 (截至 v2.34.4 / versionCode 47)
+============================================================
+
+1. 上游 2.34.0 同步与基础适配
+   - 同步上游 Antigravity 2.34.0 核心前端与后端 (main.js, compiled_tailwind.css, language_server 等)，保留本地 patch_main.py 与自定义模块不冲突。
+   - WebView / UI 性能与视觉优化:
+     - yhoanes/web/agy_ru.css: 禁用 WebView 昂贵的 backdrop-filter GPU 模糊，改用纯色不透明弹窗/面板；实现状态栏沉浸式透明留白 (--agy-status-bar-height，由 MainActivity.java 注入)。
+     - yhoanes/web/generated/patches/web_optimizations.js: 触控优化 (touch-action)、列表滚动优化、原生通知桥接。
+     - 修复子代理弹窗 @ 符号重复插入问题；将照片/视频选择器入口整合进输入框菜单。
+
+2. 完整中文本地化
+   - yhoanes/web/agy_zh.js, yhoanes/web/agy_i18n.js: 全界面中文翻译与动态文本替换。
+
+3. 第三方模型服务商、网关与思考强度滑块特效插件
+   - Java 层: com.agy.ru.AgyGateway, AgyProviders, AgyEffort, AgyLang, AgyShade, AgyMic, AgySTT, AgyMediaChooser。
+   - 前端: yhoanes/web/agy_providers.js, yhoanes/web/agy_effort_slider.js。
+   - 思考强度滑块与特效适配:
+     - 适配 2.34.0 编排器 (Orchestrator) 模型选择与普通/自定义模型选择。
+     - 修复 v2.34.2 曾出现的“只有编排器能点/拖，其他模型点不了拖不了”的 Bug：修复 groupedModels 查找逻辑，使普通模型、分组模型、自定义模型和编排器均可正常点击与拖动思考强度。
+   - 使用第三方模型时自动隐藏不适用的 Gemini Live 语音药丸与上下文仪表盘。
+
+4. 上下文 / 速率监控仪表盘 + Q 版 Gemini 娘挂件
+   - yhoanes/web/agy_dashboard_ui.js: 同步上下文监控插件，优化展开动画；在第三方模型下自动隐藏。
+   - Q 版 Gemini 娘形象 (非像素风、无音频):
+     - 基于根目录 01.png ~ 40.png 制作 10 张 WebP 状态图存入 yhoanes/web/pet/ (gemini_sit/walk/think/stream/jump/heart/peek/sleep/warn/error.webp)。
+     - v2.34.3 修复子路由下图片加载失败/渲染错乱：路径从 ./pet/... 改为根路径 /pet/...，清空 img.alt 避免文字占位，增加 onerror 回退；LocalAssetServer.java 增加 APK assets 兜底读取；CoreInstaller.isWebExtracted() 增加 pet 资源校验。
+
+5. 错误提示卡片优化
+   - yhoanes/web/agy_error_hints.js: 将常见错误整理为类似用户气泡风格的可读提示卡片。
+
+6. Android 手机控制 (无障碍 + 悬浮窗 + 本地 MCP Server)
+   - Java 包: yhoanes/app/src/main/java/com/agy/phone/
+     - PhoneA11yService.java: 无障碍服务（全局手势、节点树抓取、应用切换监听）。
+     - UiTree.java, Actuator.java, ScreenShooter.java: 界面树精简提取、点击/滑动/输入/按键执行、截屏。
+     - PhoneToolExecutor.java: 提供 10 个固定工具供 AI 调用控制手机。
+     - SafetyGate.java, ProtectedPages.java, SensitiveWords.java, InjectGuard.java: 支付/密码/敏感词与注入安全拦截。
+     - ControlOverlay.java, OverlayViews.java: 参考 dsh-Go 深色极简风悬浮灵动岛（左侧显示当前被控 App 图标，支持展开日志、暂停/停止、中途插话输入）。
+       - 修复 v2.34.2 悬浮窗输入框弹出慢且被输入法挡住的问题：点击插话时将悬浮窗顶起至屏幕上方，快速聚焦拉起软键盘，避免遮挡输入内容。
+     - PhoneMcpServer.java: 监听 127.0.0.1:48158/mcp 的本地 HTTP MCP 服务端。
+       - v2.34.3 修复核心启动失败 ("sending server/discover: read: connection reset by peer"):
+         1) 实现 MCP 2026-07-28 协议的 server/discover 握手 (返回 supportedVersions, capabilities, _meta["io.modelcontextprotocol/serverInfo"]，不带 Mcp-Session-Id)，同时兼容旧版 initialize。
+         2) 响应头+响应体合并为单次 atomic out.write(packet) 发送，移除 TCP_NODELAY 与 shutdownOutput() 避免 Go 客户端收到 RST。
+         3) 后台线程绑定端口，bind 前设置 setReuseAddress(true)，支持 Expect: 100-continue，运行日志输出至 files/logs/phone_mcp.log。
+     - OnboardingSeeder.java: 默认写入 mcp_config.json（使用 "url" 字段与 "disableStandaloneSse": true）。
+     - PhoneController.java & yhoanes/web/agy_phone_ui.js: 设置页与主界面控制入口、权限引导、诊断状态展示。
+
+============================================================
+三、v2.34.4 (versionCode 47) 新增改动
+============================================================
+1. UI 缩放与紧凑 DPI 对齐俄语作者 + 外观三档调节
+   - yhoanes/web/agy_ru.css: 默认启用紧凑模式 (data-agy-density="compact")，中和上游 2.34.0 的 --app-mobile-font-offset: 0.125rem 与 @media (pointer: coarse) 输入框/控件膨胀，恢复与俄语作者一致的紧凑单屏信息量。
+   - yhoanes/web/agy_brand.js: 在「设置 › 外观」新增「界面缩放」三档切换（紧凑 (默认) / 标准 / 宽松），持久化至 localStorage (agyUiDensity)。
+
+2. 下滑时用户提问悬浮条 (方案 B)
+   - yhoanes/web/agy_ru.js & yhoanes/web/agy_ru.css: 保留 2.34.0 原生右对齐用户气泡，当在 [data-testid="conversation-view"] 中向下滚动、用户提问滚出顶栏时，顶部淡出单行圆角提问条（带向下渐变遮罩），点击可平滑滚回对应提问并短暂高亮。
+
+3. Q 版 Gemini 娘挂件吸附到发送框顶部边缘
+   - yhoanes/web/pet/gemini_*.webp: 基于新生成的双手扒边框待机图（已清洗背景与多余边缘线）与根目录 12/13/14/15/18/23/28/29 探头贴纸，重新裁剪并编码 10 张 180px 高清 WebP。
+   - yhoanes/web/agy_dashboard_ui.js & yhoanes/web/agy_ru.css: 将挂件从底部状态行移至发送框 (#antigravity.agentSidePanelInputBox) 顶部边框外沿，高度调整为 46px，hands 轻压在边框上缘，支持轻缓沿边滑动、点击跳跃冒心及思考/输出/休眠/报错自动切图；仅角色本体响应点击，不遮挡聊天滑动与点击。
+
+4. 移除系统回复底部模型名称前缀
+   - yhoanes/web/agy_zh.js: getModelPrefix() 返回空串，去除系统回复底部多余的“Gemini 4 Neon Medium · 刚刚”模型名前缀，仅保留简洁的时间/用时展示。
+
+5. 恢复打包脚本并完成 R8 Release 打包
+   - 恢复 yhoanes/build/phases/05-web-bus.sh（含 assets/web、assets/bus、assets/agy-providers、assets/plugins 打包）与 yhoanes/build/phases/07b-r8.sh（R8 release 混淆裁剪）。
+
+============================================================
+四、v2.34.5 (versionCode 48) 新增改动
+============================================================
+1. 下滑时用户提问吸顶条 1:1 复刻 Leostryx (修复 v2.34.4 DOM 轮询不生效)
+   - 原因排查: 实际滚动容器是 cid 的 [data-testid="autoscroll-viewport"]，而非 [data-testid="conversation-view"]（scrollTop 始终为 0），且 cid 默认开启了 fadeTopEdge:!0 顶边 28px 透明遮罩。
+   - yhoanes/web/patch_main.py: 新增 apply_sticky_user_message_patch() 直接在 main.js 补丁 cid (fadeTopEdge:!1)、YUc、zUc：给用户气泡外层加上 sticky top-0 z-10 mb-3 + relative bg-background md-sticky-message-bleed，并在气泡任意非按钮/链接/选区区域绑定 onClick 平滑 scrollIntoView({behavior:"smooth",block:"start"}) 跳回原提问顶部。
+   - yhoanes/web/agy_ru.css & yhoanes/web/agy_ru.js: 移除无效的 DOM 轮询悬浮条 initStickyUserPromptBar()，补全 1:1 的 .md-table-bleed .md-sticky-message-bleed::before/::after (100cqw 全宽背景填充与 28px 向下渐变遮罩) 与 padding-top 调整。
+
+2. Q 版 Gemini 娘全身化、取消自动乱走、支持拖拽吸附不漏脚
+   - yhoanes/web/pet/gemini_*.webp: 全套 10 张 256x256 改为带腿穿靴完整全身造型（鞋底齐平 y=256）。
+   - yhoanes/web/agy_dashboard_ui.js: 改为固定定位在 body 上，完全移除自动左右来回走动逻辑；支持单指拖动（pointer 事件 + 拖拽虚线预览框），松手后自动就近吸附到输入框顶部边框、屏幕左边缘、屏幕右边缘或底边，位置持久化到 localStorage (agyGeminiPetAnchorV1)。拖拽时完整展示 62x62 全身+靴子，吸附就位后裁剪底部 12px 仅露出上半身与手脚边缘，做到“不漏脚”；轻点角色仍可跳跃冒心，弹窗/抽屉打开时自动避让隐藏。
+
+3. 手机操控悬浮长条支持任意拖动 + 实时“在干嘛”状态提示
+   - yhoanes/app/src/main/java/com/agy/phone/ControlOverlay.java: 长条从居中改为 Gravity.BOTTOM | Gravity.START 坐标定位，长条文字区、图标区及展开卡顶部标题栏均支持手指拖动并记忆位置；点击长条展开时若靠近屏幕上方会自动下移留出展开空间，折叠或退出输入模式后恢复原位；状态文本支持最多 2 行，运行中绿点/蓝点呼吸闪烁。
+   - yhoanes/app/src/main/java/com/agy/phone/PhoneToolExecutor.java & PhoneController.java: 为打开应用、跳转、看屏截图、点击、坐标点击、输入、滑动、按键、移交人工全部补齐动作前/后的白话状态提示，操作完成返回给模型超过 1.5 秒未发下一指令时自动切换显示“AI 正在分析「xxx」并思考下一步…”，并在敏感确认放行后自动恢复执行提示。
+
+4. 构建与交付校验
+   - 补全 yhoanes/build/phases/05-web-bus.sh 与 07b-r8.sh (java -cp r8.jar com.android.tools.r8.R8 --release)，R8 裁剪混淆后 classes.dex 约 364K。
+   - 发布包: Antigravity-2.34.5-arm64-release.apk (versionCode=48, 129020002 bytes, arm64-v8a Release, GoFile: https://gofile.io/d/5EBM8VTH)
+
+============================================================
+五、v2.34.6 (versionCode 49) 新增改动
+============================================================
+1. Q 版 Gemini 娘替换为「半身扒框/探头贴纸补齐 Q 版腿靴」全套形象 + 吸附裁脚/拖动全露
+   - yhoanes/web/pet/gemini_*.webp: 基于 12/13/14/15/18/23/28/29.png 的扒框探头贴纸（如 12 举双手、13 托腮、14 叹气、15 慌张、18 挥手、23 比心、28 干劲、29 困倦）往下无缝补齐同款短裙、Q 版小短腿与蓝金长靴（与 11.png 同款穿搭），全部转成 256x256 透明 WebP（底部齐平 y=256）。
+   - yhoanes/web/agy_dashboard_ui.js: 保留取消自动左右乱走、单指拖动（带虚线预览框）与就近吸附到输入框顶部边框/屏幕边缘的逻辑，尺寸调整为 64x64；平时吸在边框上仅显示上半身与扒框手部（PET_CLIP_H = 40，把下半身遮在边框后不漏脚），手指拖起悬空或轻点跳起时自动取消裁剪，露出完整带腿带靴子的全身。
+
+2. 统计面板修复：支持单会话筛选与近 28 天热力图日期点击
+   - yhoanes/web/agy_dashboard_ui.js:
+     - 点击「查看对话」里的某个会话标签时，设置 state.statsConvOnly = true，让「统计」页签下的今日/本周/本月/累计卡片、按模型统计柱状图、模型明细表与近 28 天活跃度同步切换为该会话的用量，并在顶部提供「全部对话」按钮切回总统计。
+     - 将「近 28 天活跃度」28 个日期方格从纯 div 改为可点击按钮 (data-heat-date="YYYY-MM-DD")；点击任意日期格会高亮选中该格、将「按模型统计」图表定位到对应日期的日视图，并在热力图下方直接展开该天各模型的 Token 与请求数明细。
+
+3. 构建与交付校验
+   - 同步补全 yhoanes/build/phases/05-web-bus.sh 与 07b-r8.sh (R8 --release 混淆裁剪与资源打包)，classes.dex 约 364K。
+   - 发布包: Antigravity-2.34.6-arm64-release.apk (versionCode=49, 129011810 bytes, SHA-256: 3a13c26ea9dcafd133ff46eaeb87bcfdd8a095d28b07ee1cbb126934e3b18de7, arm64-v8a Release, GoFile: https://gofile.io/d/EQoIfolw)
+
+============================================================
+六、v2.34.7 (versionCode 50) 新增改动
+============================================================
+1. 同步上下文面板上游 ATtacK030130/antigrative-dashboard v0.9.15 (Android WebView 触控适配)
+   - yhoanes/web/agy_dashboard_ui.js:
+     - 单色双图表: 上半部分改为「冰山图」(水线以上实心表示新产生 Token，水线以下斜线表示缓存读取)；下半部分改为「点阵打孔图」(按合并后模型分行，圆点面积表示用量)，左侧模型名支持点击聚焦单行、纵列支持点击查看对应日/周/月明细，加宽左侧标签边距至 62px 防文字碰圆点。
+     - 模型合并与 API 费用估算: 将 Orchestrator 变体与 Minimal/Low/Medium/High/XHigh/Thinking 档位合并到基础模型名下，简写 Gemini 4 代号（保留全称于展开明细中）；明细表由独立缓存写入列改为内联「缓存命中率条 + 估算 API 费用 ($)」，4 个汇总卡片同步显示 `≈ $` 总额。
+     - 触控适配替代悬停气泡: 点击模型明细行直接在下方展开各档位用量、费用与官方费率说明。
+     - 三位有效数字紧凑格式 (<1000 整数，>=1000 保留 3 位有效数字如 1.84M) 与冷启动状态提示（区分首轮拉取中的「正在连接本地核心…」和真实无数据状态）。
+     - 保留本地既有功能：单会话筛选（「全部对话」切换）、近 28 天热力图日期格点击、以及 Q 版 Gemini 娘挂件（贴纸补齐腿靴 + 拖拽吸附不漏脚）。
+
+2. 构建与交付校验
+   - 重建缺失的 yhoanes/build/phases/05-web-bus.sh（打包 assets/web、bus、agy-providers、plugins）与 yhoanes/build/phases/07b-r8.sh（R8 --release 混淆裁剪，classes.dex 约 364K）。
+   - 发布包: Antigravity-2.34.7-arm64-release.apk (versionCode=50, 129020002 bytes, SHA-256: 14783798e4e37962763617645293c7cf345a72498eff285c43a0c6e6c59bd9a6, arm64-v8a Release, GoFile: https://gofile.io/d/GPCyIeZP)
+
+
+
+
+
+============================================================
+七、v2.34.8 (versionCode 51) 新增改动
+============================================================
+1. 上下文与用量面板升级至 v0.9.16 + 去除冰山图/点阵图改为主题适配列表
+   - yhoanes/web/agy_dashboard_ui.js:
+     - 去掉学习成本高的冰山图和点阵打孔图，改为适配当前主题配色（浅色/深色/强调色）的按日/周/月用量列表（柱条 + 缓存命中 + 估算费用，点击展开单期模型明细）。
+     - 同步 v0.9.16 手动收起/展开聊天框上方单行状态条 (#20，极简模式 vs 完整模式) 与美元费用空间 5h/周满载额度估算 (#21)。
+     - 保留单会话筛选、可点击近 28 天热力图、合并模型表及点击展开 API 费率明细。
+     - 剥离原内嵌的旧版挂件代码，通过 window.AgyExtensions 注册为内置拓展插件 #1（agy-context-dashboard），支持热开关与状态广播（metrics:update）。
+
+2. 新版观察者桌面小人挂件（antigravity-observer）+ 外观开关
+   - 素材: 引入 yunjuanyunshu114-byte/antigravity-observer 官方 4 帧透明 WebP 存入 yhoanes/web/pet/observer/{idle,eat,xd,grin}.webp。
+   - yhoanes/web/agy_observer_pet.js: 注册为内置拓展插件 #2（agy-observer-pet），纯视觉无任何文字气泡；实现待机漂浮、思考/生成吃豆检测、回合结束开心庆祝、轻点压扁/三连击纯符号粒子特效（✦ ♥ ✨ ♪ ★）、单指拖动与输入框/屏幕边缘吸附（贴左自动镜像翻转）、弹窗自动避让，以及小/中/大三档尺寸。
+   - yhoanes/web/agy_brand.js: 在「设置 › 外观」新增「桌面挂件（观察者小人）」卡片，提供独立开关和三档尺寸切换，与「设置 › 拓展插件」实时同步。
+
+3. 新增「设置 › 拓展插件」系统与预制插件开发/适配指南
+   - Java 原生层:
+     - yhoanes/app/src/main/java/com/agy/ru/AgyExtensions.java: 注册为 window.AgyExtensionsNative，支持扫描/读取/写入/删除设备 $HOME/extensions/ 下的本地拓展插件与开发指南，并在启动时自动释放指南文档（OnboardingSeeder.java）。
+     - yhoanes/app/src/main/java/com/agy/ui/webview/LocalAssetServer.java: 新增 /user-extensions/<id>/... 静态资源路由（带规范路径校验）。
+     - yhoanes/app/src/main/java/com/agy/runtime/CoreInstaller.java: 校验 pet/observer/idle.webp 与 agy_extensions.js 解包完整性。
+   - 前端 SDK 与设置页:
+     - yhoanes/web/agy_extensions.js: 实现 window.AgyExtensions v1.0.0 接口（register / isEnabled / setEnabled / getConfig / setConfig / list / on / emit / reloadExternal）、本地拓展自动加载与「设置 › 拓展插件」管理界面（内置插件开关、本地插件列表、新建/导入 JS 插件表单、内置指南阅读与一键复制）。
+     - yhoanes/web/patch_main.py, agy_zh.js, agy_ru.js, index.html, agy_plugin_bridge.js: 在设置页独立新增「拓展插件」页签（与技能/MCP 分开），手机/平板均完整接入。
+   - 预制开发与适配指南: yhoanes/web/extensions/PLUGIN_DEV_GUIDE.md（同步备份至 yhoanes/docs/PLUGIN_DEV_GUIDE.md，设备端自动释放至 $HOME/extensions/PLUGIN_DEV_GUIDE.md）。
+
+4. 构建与交付校验
+   - 使用 R8 --release 混淆裁剪打包 64 位 arm64-v8a Release APK（classes.dex 约 378K，apksigner v2+v3 校验通过）。
+   - 发布包: Antigravity-2.34.8-arm64-release.apk (versionCode=51, 129191301 bytes, SHA-256: 40de309027d00e856b5fd08eb398573b3c4641e31cb2c21d95bda571ac82858a, arm64-v8a Release, GoFile: https://gofile.io/d/a4WNNrCP)
+
+============================================================
+八、v2.34.9 (versionCode 52) 新增改动
+============================================================
+1. 换回原版 Q 版 Gemini 娘挂件，彻底删除观察者小人
+   - 删除 yhoanes/web/pet/observer/ 全部 4 张素材及 yhoanes/web/agy_observer_pet.js。
+   - 新增 yhoanes/web/agy_gemini_pet.js（注册为内置拓展插件 agy-gemini-pet），沿用 10 张全套 Q 版 Gemini 娘透明 WebP (/pet/gemini_*.webp)，严格纯视觉无任何文字气泡。
+   - 同步更新 yhoanes/web/index.html、agy_plugin_bridge.js、agy_brand.js（「设置 › 外观」桌面挂件开关与三档尺寸联动 agy-gemini-pet）及 CoreInstaller.java 资源校验。
+
+2. 去除屏幕边缘吸附，仅保留发送框顶部吸附 + 待机/工作状态优化
+   - 位置吸附：删除左/右/底屏幕边缘吸附，仅在发送框顶部边缘横向滑动吸附并记忆比例（agyGeminiPetComposerRatioV2）；平时趴框裁剪下半身不漏脚，拖动与跳起时完整露出全身腿靴，无发送框或弹窗遮挡时自动隐藏。
+   - 待机优化：默认轻柔呼吸待机（sit），每 16~24 秒随机探头张望一下（peek），聚焦或正在输入框打字时会好奇探头，超过 75 秒无操作自动进入打盹（sleep），有交互立刻清醒。
+   - 工作优化：结合取消/停止按钮、对话文本流式增长与 metrics:update 实时区分「托腮思考（think）」和「干劲输出（stream）」两个阶段，流式输出期间偶尔冒极淡小星点，工作结束（>1.2s）自动完整跳起庆祝（jump）并落回发送框；保留轻点比心/跳跃与三连击纯符号彩蛋。
+
+3. 构建与交付校验
+   - 恢复 yhoanes/build/phases/05-web-bus.sh 与 07b-r8.sh，完成 64 位 arm64-v8a Release + R8 --release 打包（classes.dex 约 378K，apksigner v2+v3 校验通过）。
+   - 发布包: Antigravity-2.34.9-arm64-release.apk (versionCode=52, 129047626 bytes, SHA-256: ab7eb537a691f7dd4f44d92414bbb07e308523aed38b789b37ac0679ddfabaaa, arm64-v8a Release, GoFile: https://gofile.io/d/wcd1Bcjy)
+
+============================================================
+九、v2.34.10 (versionCode 53) 新增改动
+============================================================
+1. 蜂群（Swarm / 小蜜蜂）侧边面板完整中文化
+   - 架构方案：Swarm 页面内嵌于 language_server 并在独立 http://localhost:<sidecarPort> iframe 运行，跨源无法由主页面 agy_zh.js 改写；因此通过 Java 侧 SidecarLoopbackProxy 拦截 Swarm 的 200 text/html 响应并在中文界面时注入本地化脚本。
+   - 新增 yhoanes/web/agy_swarm_zh.js：仅汉化 Swarm 界面壳层（标签页 概览/看板/成员/关系图/原始数据、实时/重连中状态、目标/进度/任务线、与当前对比、已完成 X/Y 项任务、N 条任务线进行中、等待 @成员、筛选器、成员状态、回放与关系图图例、空状态与提示），严格跳过任务标题/说明、看板正文、代码块、原始 JSON 与 @成员名，避免破坏模型生成内容。
+   - Java 层修改：
+     - yhoanes/app/src/main/java/com/agy/ru/AgyLang.java：新增 isChineseUi(Context)，与前端 agy_i18n.js 保持一致的语言判断（zh / en / ru / system）。
+     - yhoanes/app/src/main/java/com/agy/ui/webview/SidecarLoopbackProxy.java & AgyWebViewClient.java：传入 Context，加载并缓存 assets/web/agy_swarm_zh.js，匹配 Swarm HTML 时注入（无 token 场景也生效）。
+     - yhoanes/app/src/main/java/com/agy/runtime/CoreInstaller.java：在 isWebExtracted() 校验 agy_swarm_zh.js 完整性。
+   - 主界面标签：yhoanes/web/agy_zh.js 的 ZH_EXACT 新增 "Swarm": "蜂群"，同步汉化顶部小蜜蜂标签名。
+
+2. 上下文与用量面板（v0.9.17）模型统计优化：思考档位细分 + 实际路由模型显示
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 新增 extractChatModelMeta()：从每条 ChatModelMetadata 同时读取 modelDisplayName、completionConfig.thinkingLevel、customMetadata 以及 responseModel / responseModelFull / usage.model，解析并保留思考档位（极低 Minimal / 低 Low / 中 Medium / 高 High / 超高 XHigh / 最高 Max / 思考 Thinking / 编排 Orchestrator）与实际路由到的底层模型名（routedModel）。
+     - 统计拆分：buildUsageIndex() 改为按「模型 + 思考档位」直接分组统计，表格行、图例筛选、按日/周/月明细、近 28 天热力图单日明细均直接显示档位徽标（极低/低/中/高/超高/思考），不再合并成一个笼统模型行。
+     - 路由模型展示：
+       - 面板顶部副栏与「上下文」卡片新增「实际路由模型」显示（存在 responseModel / routed_model_name 时展示）。
+       - 统计表格每行下方直接展示主要路由模型（↳ 路由: xxx），点击展开行可查看该档位下全部实际路由模型的请求次数、Token 与按实际路由模型换算的 API 估算费用（编排器请求也据此补齐计费）。
+     - 缓存升级：statsCache 条目打上 v: 2 标记，旧缓存会在打开统计页时自动重扫一次以补齐档位与路由模型字段。
+
+3. 构建与交付校验
+   - 恢复 yhoanes/build/phases/05-web-bus.sh 与 07b-r8.sh，递增 AndroidManifest.xml 至 versionCode=53 / versionName="2.34.10"，完成 64 位 arm64-v8a Release + R8 --release 打包（classes.dex 约 380K，apksigner v2+v3 校验通过）。
+   - 发布包: Antigravity-2.34.10-arm64-release.apk (versionCode=53, 129112599 bytes, SHA-256: 46932428e5e24fa577ce8dc9e5a9b4a9ffefe23fbc5f24504009f532c62b27c0, arm64-v8a Release, GoFile: https://gofile.io/d/0iaiCkUE)
+
+============================================================
+十、v2.34.11 (versionCode 54) 新增改动
+============================================================
+1. 思考过程与多模型派活中文化（方案 1 源头规则 + 方案 2 同源代理兜底翻译）
+   - Java 原生规则同步（不覆盖用户手动修改）：
+     - yhoanes/app/src/main/java/com/agy/ru/AgyLang.java：新增 syncLanguageRules(Context) 并在 setLang() 切换语言时自动触发。中文界面下自动写入 ~/.gemini/config/rules/agy_zh_thinking_dispatch.md（trigger: always_on），并在 ~/.gemini/config/AGENTS.md 中仅以受管标记块（<!-- AGY_ZH_LANG_RULE_START -->...<!-- AGY_ZH_LANG_RULE_END -->）增量维护中文思考/子代理派活/蜂群内容规则，不覆盖用户原有内容；切回非中文界面时自动清理独立规则文件并只移除该标记块。
+     - yhoanes/app/src/main/java/com/agy/runtime/OnboardingSeeder.java：启动时确保 ~/.gemini/config/rules/ 目录存在并调用 AgyLang.syncLanguageRules(appContext)。
+   - 同源翻译代理与思考块翻译修复：
+     - 新增 yhoanes/app/src/main/java/com/agy/ui/webview/TranslateProxy.java 与 LocalAssetServer.java 路由 /__agy_translate：由 Java 原生层代发翻译请求（优先 clients5.google.com，回退 translate.googleapis.com），返回同源 JSON，彻底绕开 WebView 跨源 CORS 限制。
+     - yhoanes/web/agy_zh.js：移除旧版调用不存在接口 window.AgyTools.start 的死代码 syncChineseAgentRules()；思考块翻译改为走同源 ./__agy_translate；监控所有已展开的思考块（不再局限于手动点击展开）；为翻译后的思考块增加「查看原文 / 恢复中文」一键切换按钮。
+
+2. 修复上下文面板删除会话后刷新出现「未命名对话」幽灵项
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 原因：原 refreshConversations() 传 excludeSubtrajectories: false 并把全部 trajectory summary 直接放入会话列表，导致子代理子轨迹、已归档/已删残余空壳和内部系统轨迹全部以「未命名对话」展示，且未清理已删除会话的选中态与 statsCache。
+     - 修复：主列表改用 excludeSubtrajectories: true 拉取并新增 isVisibleUserConversation() 过滤归档会话、子轨迹、内部系统轨迹（SIDE_QUESTION / KNOWLEDGE_GENERATION / BRAIN_UPDATE / CHECKPOINT / BROWSER 等）及无标题无步数空壳；同时保留 excludeSubtrajectories: false 的 summaries 供父子委托归因使用。
+     - 刷新时若当前选中的会话已被删，自动退回「全部对话」并同步清理 state.statsCache 中的已删会话和孤儿子轨迹缓存。
+
+3. 构建与交付校验
+   - 补齐并固定 yhoanes/build/lib/* 与 yhoanes/build/phases/*（含 08-package-apk.sh 保留 bootstrap.tar.gz 原样打包防 aapt 解压剥后缀、07b-r8.sh R8 --release 混淆裁剪），递增 AndroidManifest.xml 至 versionCode=54 / versionName="2.34.11"，完成 64 位 arm64-v8a Release + R8 打包（classes.dex 386672 bytes，459 项 assets 1:1 校验通过，apksigner v2+v3 固定签名校验通过）。
+   - 发布包: Antigravity-2.34.11-arm64-release.apk (versionCode=54, 114588763 bytes, SHA-256: a1f5810ac1e0248333f208fb6f82af944de725b143015367126458395595dd60, arm64-v8a Release, GoFile: https://gofile.io/d/o1eoywun)
+
+============================================================
+十一、v2.34.12 (versionCode 55) 新增改动
+============================================================
+1. 修复主对话思考块未触发自动翻译（排查真机截图定位 4 处根因）
+   - 根因：Antigravity 2.34.0 中思考折叠组件 (l2) 有 3 处渲染点，其中「用时 X 分钟」分组历史思考和实时交错思考步骤既没有 data-testid="thinking-collapsible-trigger" 也没有 .cursor-edit，内容容器是 div.pl-2.border-l.border-border.mt-1；此外 agy_zh.js 之前发的是相对路径 ./__agy_translate（在子路由下路径会偏），且 MutationObserver 未监听 aria-expanded 属性变化。
+   - yhoanes/web/agy_zh.js：
+     - 改用根路径 /__agy_translate；新增 isThinkingTrigger() / getThinkingBox() / getThinkingContentRoot() 同时匹配全部 3 种思考块结构（含带 aria-label="Thought for ..." / 文本“思考了 X 秒”的 button[aria-expanded] 与 .border-l.border-border 内容区）。
+     - 翻译前不再先用零散短语替换破坏原文，改在离线回退时才用；MutationObserver 新增监听 aria-expanded，并在中文模式下每次轮询轻量巡检已展开的思考块。
+   - yhoanes/app/src/main/java/com/agy/ui/webview/TranslateProxy.java：修复 parseGoogleJson() 在 sl=auto 返回 [["译文","en"]] 时不拼接语种后缀。
+
+2. 新增蜂群（Swarm）看板与概览正文自动翻译 + 原文切换
+   - yhoanes/app/src/main/java/com/agy/ui/webview/AgyWebViewClient.java：在 shouldInterceptRequest 顶部对所有回环来源的 GET /__agy_translate 直接路由给 TranslateProxy，使主界面与蜂群 sidecar iframe 均可同源调用翻译代理。
+   - yhoanes/web/agy_swarm_zh.js：
+     - 补齐漏翻的 "Search" -> "搜索" 等界面文案。
+     - 为看板动态 (.msg-body) 与概览目标/进度/任务线描述新增视口优先的自动翻译（保留 code/pre/@mention 原子不被破坏），支持顶栏全局「译文 / 原文」开关（记忆至 localStorage）和每条动态独立「查看原文 / 恢复中文」按钮。
+
+3. 构建脚本持久化与交付校验
+   - 新增独立构建脚本 yhoanes/tools/build_release_apk.sh（放在 tools/ 下避免随 build/ 清理丢失），递增 AndroidManifest.xml 至 versionCode=55 / versionName="2.34.12"，完成 64 位 arm64-v8a Release + R8 打包（classes.dex 386956 bytes，459 项 assets 1:1 校验通过，apksigner v2+v3 固定签名校验通过）。
+   - 发布包: Antigravity-2.34.12-arm64-release.apk (versionCode=55, 114592859 bytes, SHA-256: 504689f4556f8443acd0fba7c9d7365f728aeb12af08e5ab3f7a20aef51a0bbe, arm64-v8a Release, GoFile: https://gofile.io/d/qZ6ER45Y)
+
+4. 工作区整理（无代码与安装包变更）
+   - 删除根目录不再使用的俄语作者参考仓库 Leostryx/ 及 .gitignore 中的残留忽略项。
+   - 将根目录 40 张贴纸原图（01.png ~ 40.png）统一整理归档至 assets/stickers/，保持根目录整洁。
+
+============================================================
+十二、v2.34.13 (versionCode 56) 新增改动：深度低功耗、低 CPU/内存占用、零卡顿重构
+============================================================
+1. 原生层动态功耗与内存治理（完整保留 Shizuku 相关逻辑与后台保活能力）
+   - WakeLock 按需持有与自动释放（yhoanes/app/src/main/java/com/agy/core/WakeLockHolder.java, CoreServerService.java, CoreProcessSupervisor.java）：
+     - 将常驻 24/7 的 PARTIAL_WAKE_LOCK 'agy::core' 改为按需持有 + 45 秒空闲宽限自动释放；基于前端流式状态（AgyShade.setAgentBusy）、MCP 调用计数、核心子进程与 /proc CPU jiffies 活跃度综合判定，既保证后台流式输出、蜂群与长终端任务不断连，又让空闲后 CPU 恢复深度休眠，释放后自动停止巡检定时器。
+   - 隐藏备用 WebView 彻底挂起与内存收敛（yhoanes/app/src/main/java/com/agy/ui/splash/SplashController.java, MainActivity.java）：
+     - 启动页 Splash dismiss 时在 View.GONE 之外调用 stopLoading()、loadUrl("about:blank") 与 onPause()，彻底掐断隐藏第二个 WebView 的无限点阵跳动动画与 Surface 合成开销；重新显示时自动 onResume() 并重载 HTML。
+     - MainActivity.onStop() 向主 WebView 派发 agy:host-stop，配合前端在息屏/退后台时暂停所有 CSS 动画（不改动 AppLifecycle.pauseTimers()，保障后台流式不断连）。
+   - Core Go 内存阈值收敛（yhoanes/app/src/main/java/com/agy/core/CoreEnvironment.java）：
+     - 将 liblanguage_server.so 的 GOMEMLIMIT 从 1024MiB 按设备总内存动态收紧为 256MiB / 320MiB / 384MiB，并设置 GOGC=75。
+
+2. 切断静音 AudioTrack 常驻与静止态 90 FPS 刷帧风暴
+   - yhoanes/web/agy_ru.js：
+     - startKeepAlive() 严格收紧为仅在 document.hidden && isChatRunning()（后台且正在生成回复）时才开启静音音频；一旦生成结束或回到前台，stopKeepAlive() 立即 pause()、清空 src 并 load() 彻底释放底层 AudioTrack，让 AudioFlinger 恢复 Standby。
+     - 通过 window.AgyShade.setAgentBusy() 实时把前端流式状态同步给原生 WakeLockHolder；切后台或 Activity onStop 时自动为 html 添加 .agy-bg-paused 暂停一切 CSS 动画与过渡。
+     - 移除 1200ms 的 AgyShade.pollReplies() 常驻轮询，改为依赖原生 push + 启动/恢复前台时单次 drainShadeReplies() 兜底；通知检测 checkAgentActivity() 仅在后台运行时按需启动，回到前台立即停止并清理通知。
+     - 修复 repaintThinking() 强制回流风暴：移除全树 characterData 监听和每次 80 个元素的 getComputedStyle 循环，改为只监听结构增删与展开属性变化并以 450ms 防抖轻量重绘。
+     - dismissNotice 改为仅在新增 dialog/portal 节点时触发，并在登录 25 秒后自动断开 MutationObserver。
+   - yhoanes/web/agy_gemini_pet.js：
+     - 取消坐姿（sit）和休眠（sleep）的无限 CSS 循环动画，peek 改为单次动画（1.4s 播完即停），仅保留思考/流式/跳跃/比心/报错工作态动画，静止时向 SurfaceFlinger 提交 0 帧。
+     - 移除 120ms 常驻 setInterval，改为基于交互/输入框 ResizeObserver/metrics:update/状态截止时间的按需定时器，并缓存样式属性差值避免无变化时重复写入 DOM。
+   - yhoanes/web/agy_effort_slider.js：
+     - Claude 点阵画布 rAF 循环新增页面可见性与挂载态检查，不可见或退后台时自动停止。
+
+3. 前端高频轮询、全量 RPC 与主线程卡顿消除
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 收起或空闲时 GetAllCascadeTrajectories 不再每次双倍并发请求（仅拉取 excludeSubtrajectories: true），面板打开或强制刷新时才补拉子轨迹全量表。
+     - 通过对话摘要签名（targetId + lastModifiedTime + stepCount + status）跳过无变化的重复 GetCascadeTrajectorySteps 与 GeneratorMetadata 全量拉取。
+     - statsCache 写入改为 12 秒防抖 + requestIdleCallback 异步批处理落盘（切后台或隐藏时立即刷盘），消除主线程同步 JSON.stringify 造成的超长卡顿帧。
+     - dashPollTimer 改为动态节奏：面板打开或正在输出时 7 秒一次，闲置收起时降为 30 秒一次，后台完全暂停。
+   - yhoanes/web/agy_error_hints.js：
+     - 移除 900ms 固定 setInterval，改为 MutationObserver 防抖扫描，仅在存在加载中或重试提示时按 2.5 秒检查一次。
+
+4. 移除俄语并合并轻量 Node MCP 进程进 Java（省 ~120MB 常驻内存 + ~600KB JS 解析体积）
+   - 移除俄语支持：AgyLang.java 将历史 ru 偏好自动回退为 system；精简 agy_i18n.js（299KB -> ~9KB，且仅在中文且前台可见时启用 DOM 翻译观察器，跳过长流式文本节点）与 agy_zh.js（剔除 3498 条俄语词条，620KB -> 301KB，移除 1200ms 轮询改为 DOM 变动防抖）；清理 agy_dashboard_ui.js、agy_ru.js、agy_extensions.js、agy_brand.js、agy_providers.js、agy_effort_slider.js、agy_error_hints.js、agy_gemini_pet.js 的俄语分支。
+   - 合并 memory 与 sequential-thinking MCP 进 Java：
+     - 新增 yhoanes/app/src/main/java/com/agy/phone/MemoryMcpExecutor.java 与 SequentialThinkingMcpExecutor.java，完整实现各自标准 MCP 工具集（9 个知识图谱工具 + sequentialthinking 分支/修订历史工具）。
+     - PhoneMcpServer.java 复用同一 127.0.0.1:48158 监听端口按 /mcp、/mcp/memory、/mcp/sequential-thinking 路由分发；OnboardingSeeder.java 自动把三者配置写入 mcp_config.json 并迁移旧自定义 MEMORY_FILE_PATH 图谱数据、清理旧 Node 进程项，彻底省去两个常驻 agy-node 进程。
+
+5. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=56 / versionName="2.34.13"，通过 node --check 全量语法校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407204 bytes，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.13-arm64-release.apk (versionCode=56, 114429019 bytes, SHA-256: e100b8bb49fc135660d13bce674a6b6aedcff993223ea64ad659cfb3df5027c7, arm64-v8a Release, GoFile: https://gofile.io/d/5Y3DQagL)
+
+============================================================
+十三、v2.34.14 (versionCode 57) 新增改动：修复输入法打字卡顿、静止态 90 FPS 空刷与短时 AudioTrack 抖动
+============================================================
+1. 根治静止态仍以 89.72 FPS 满帧空刷（查出 3 个实锤元凶）
+   - yhoanes/web/agy_gemini_pet.js：
+     - 修复 getWorkPhase() 隐蔽 Bug：之前把上一轮已结束对话缓存的 latestTps > 0 当作“仍在运行”，导致每次面板轮询后 10 秒内桌宠被锁死在 data-pose="stream"（infinite 0.72s 动画）和 280ms 定时器中；现严格仅以实时运行态 detectDomBusy() / window.__agyIsChatRunning() 为准，latestTps 仅在运行中区分 stream/think。
+     - 为 #agy-gemini-pet-root 增加 contain: layout style paint; isolation: isolate;，并在打字/后台态暂停动画。
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 修复输入框下方常驻可见的 #agy-pulse-strip 小猫眨眼无限动画（cat-badge-blink infinite）与收起态仍处于 visibility:hidden 的 #agy-pulse-backdrop 内 7 组无限猫动画在 Chromium WebView 持续拉满 90Hz VSync 的问题：小猫眨眼改为仅在 html.agy-chat-running 运行态播放；底栏大猫动画严格限定在 #agy-pulse-backdrop.open 展开时才播放，并为小猫 SVG 增加 contain: strict。
+   - yhoanes/web/agy_effort_slider.js：
+     - 扫光 .ces-energy__sweep 改为仅在 data-energy="1" 时开启动画，并在能量归零、菜单关闭、打字或切后台时暂停 .ces-energy__sweep 与 .ces-star。
+     - Claude 点阵画布 stepClaudeCanvas() 改为 33ms 定时器 + rAF 组合限频（<=30 FPS），缓存 trackEl.getBoundingClientRect()（500ms 刷新一次，不再每帧强回流），打字/滚动/隐藏时自动停止。
+   - 注：仓库中不存在 agy_observer_pet.js，原生 OverlayViews.java 的 EdgeBeamView 仅在手机自动化悬浮窗开启时运行，静态排查确认无常驻动画泄漏。
+
+2. 解除中文 IME 打字逐字卡顿（450ms–1616ms 单键阻塞）
+   - yhoanes/web/agy_ru.js：
+     - 统一维护全局打字态标志 window.__agyTypingActive 与 html.agy-typing-active（监听 compositionstart/compositionend/beforeinput/input/focusout，停打 420ms 后释放并派发 agy:typing-end 补刷）。
+     - 修复 visualViewport.resize 在输入法候选词栏微调或输入框换行时反复触发 nudgeSeries()（getComputedStyle + offsetWidth 强回流）的问题：改为仅在软键盘真正弹起（高度骤降 > 80px）且非打字期间执行一次。
+     - 暂停 popRaf、附件、覆盖层、思考区重绘、compactSheet 定位以及 2 秒子代理按钮定时器在打字期间的扫描（保留 @/# typeahead 菜单定位）。
+   - yhoanes/web/agy_gemini_pet.js：
+     - 监听 compositionstart/compositionend，拼音组合与连续打字期间严禁每键触发 renderFrame() 和 getBoundingClientRect()；compRO 防抖 180ms 且宽高变化 <=2px 直接忽略，缓存 compRect 并在 agy:typing-end 后一次性对齐位置。
+   - yhoanes/web/src/patches/web_optimizations/viewport.js（经 web/build.sh 编译入 generated/patches/web_optimizations.js）：
+     - 将 --agy-vvh 写入改为 rAF 合并且高度变化 >=4px 才更新，移除多余的 visualViewport.scroll 监听。
+   - yhoanes/web/agy_i18n.js、agy_zh.js、agy_error_hints.js、agy_dashboard_ui.js、src/patches/provider_model_groups.js：
+     - 全部接入 window.__agyTypingActive 暂停与 agy:typing-end 补刷；MutationObserver 顶部直接对 isContentEditable / INPUT / TEXTAREA 快速短路跳过，避免触发 closest()；provider_model_groups 移除闲置 1800ms 常驻轮询，改为仅在模型选择面板打开时按需轮询。
+
+3. 消除 2 秒短时 AudioTrack 抖动并回调面板闲置轮询节奏
+   - yhoanes/web/agy_ru.js：
+     - 清理未使用的 PROTECT_WINDOW_MS；将 isChatRunning() 中的 Stop/Cancel/停止/取消 兜底选择器严格限定在 [data-testid='agent-input-box'] 内部，防止弹窗取消按钮误判。
+     - 为 startKeepAlive() 增加 1800ms 延迟武装（keepAliveArmTimer），短时切焦点/拉通知栏/切输入法不再瞬间创建并销毁 AudioTrack；同步维护 html.agy-chat-running 类名。
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 闲置收起态轮询间隔从 30s 调回 8s（满足 5–10s 实时更新需求），同时在打字和滚动期间自动跳过。
+
+4. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=57 / versionName="2.34.14"，通过 node --check 全量语法校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407204 bytes，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.14-arm64-release.apk (versionCode=57, 114433115 bytes, SHA-256: a32d5d27cd3448bcc9e761af565762a27447cb3b185e2c1ef5000535ba62ad70, arm64-v8a Release, GoFile: https://gofile.io/d/VcDuP8Gb)
+
+============================================================
+十四、v2.34.15 (versionCode 58) — 真机日志深度剖析：解除 WebView 额外 FBO/预栅格化、打字高延迟、对话期 90FPS 发热降频与 WakeLock 长期不释放
+============================================================
+
+针对真机实测日志（agy_lag_log_20261126_1157.txt）暴露的剩余核心瓶颈做精准修复（保留全部功能与视觉品质，未改动任何 Shizuku 逻辑）：
+
+1. 解除 WebView 原生层双倍离屏合成与长对话 GPU 显存膨胀（直接针对 RenderThread 37% / Compositor 37% / GL mtrack 144.4MB / WebView RES 701MB）
+   - yhoanes/app/src/main/java/com/agy/ui/webview/WebViewFactory.java：
+     - 移除对全屏 WebView 强制设置的 view.setLayerType(View.LAYER_TYPE_HARDWARE, null)，改回默认 LAYER_TYPE_NONE（Manifest 已开启 hardwareAccelerated="true"），避免 HWUI 每帧额外分配并拷贝一张 1080×2400 离屏 FBO 纹理。
+   - yhoanes/app/src/main/java/com/agy/ui/webview/WebSettingsFactory.java：
+     - 将 setOffscreenPreRaster(true) 改为 false，阻止 Chromium 在长对话下提前栅格化屏外瓦片占用大量 GL mtrack 显存与 Compositor CPU。
+
+2. 根治打字高输入延迟（High input latency: 32,922）与停顿中 88FPS 尖峰
+   - yhoanes/web/src/patches/theme_sync/install.js（经 web/build.sh 编译入 generated/patches/theme_sync.js）：
+     - state.observer 改为对比真实主题签名（data-theme / dark|light|theme|preset 类名 / --background），切换 html.agy-typing-active / html.agy-chat-running 时不再反复清缓存触发 6×elementsFromPoint + 60×getComputedStyle。
+     - 修复 isOverlayNode() 把所有 document.body 直接子节点当遮罩层的缺陷，显式忽略 #agy-gemini-pet / #agy-gemini-pet-guide / .agy-pet-particle / #agy-copy-toast / #agy-mobile-update-pill；domObserver 移除 style 属性监听，并全面接入 window.__agyTypingActive 暂停。
+   - yhoanes/web/src/core/updater-bridge.js（经 web/build.sh 编译入 generated/bridge.core.js）：
+     - MutationObserver 接入打字/滚动跳过，且仅在有待装更新或设置锚点存在时才调度，由 rAF 改为 240ms setTimeout 防抖，不再因聊天流式输出或打字频繁唤醒 rAF。
+   - yhoanes/web/agy_ru.js：
+     - 打字保护防抖由 420ms 延长至 1200ms（按 Enter 发送或失焦立即结束），避免中文选词停顿反复抖动触发全局重绘；themeObs 同步改为主题签名过滤。
+     - 修复 installBgAnimationPauseCss 中的选择器笔误（#agy-gemini-pet-root -> #agy-gemini-pet），打字期间同步暂停 shimmer/pulse/spin 动画；移除语音模块空闲期常驻 1200ms setInterval（合并进仅录音时才运行的 startPoll）；补齐 usage badge / attachment / watchComposer / composerObserver 的打字跳过；pointerdown 仅在运行中或点按钮时触发 busy 检查；派发 agy:agent-idle 事件。
+
+3. 压低对话进行期的 90FPS 满帧发热降频（CPU/GPU 79.3°C、机身 50.2°C）与主线程空转
+   - yhoanes/web/agy_ru.css：
+     - 用单层轻量 agySoftPulse 呼吸透明度替代上游 .animate-shimmer-text 的 300% 宽度 mask-image + 双层反向 will-change: transform 90Hz 离屏渲染通道；静态化 .animate-unread-ping，消除闲置未读红点 4s 无限 90Hz 唤醒。
+   - yhoanes/web/agy_gemini_pet.js：
+     - 移除 .agy-gp-btn 上的 filter: drop-shadow(...)（消除 Mali GPU 动画期每帧高斯模糊开销）。
+     - 将 think/stream 姿态动画从 infinite 改为进入姿态时播放 2 轮后静态保持对应姿态图（保留戳一戳、拖动和回合结束庆祝动画）；移除 agy:typing-end 触发的 1.4s 88FPS peek 尖峰。
+     - 彻底删除每 280ms 读取整轮对话 turn.textContent.length 的 sampleStreamGrowth()，对话进行期轮询从 280ms 降至 1500ms，缓存 isObstructedByModal()（600ms），移除流式期间每 3.6s 往 body 插入粒子节点的逻辑。
+   - yhoanes/web/agy_dashboard_ui.js & agy_effort_slider.js & agy_swarm_zh.js：
+     - 面板关闭态移除 #agy-pulse-backdrop / #agy-pulse-sheet 常驻 will-change 与底部条无限眨眼动画；闲置收起态轮询放宽至 30s（运行中/展开态 8s），并监听 agy:agent-idle 在回合结束时立刻刷新。
+     - 推理滑块移除 .ces-fill 常驻 will-change 并补齐隐藏态动画暂停。
+     - Swarm 汉化脚本 MutationObserver 改为 180ms setTimeout 防抖、兜底扫描由 1.8s 放宽至 5s。
+
+4. 修复 PARTIAL_WAKE_LOCK 'agy::core' 9 分 39 秒不释放问题
+   - yhoanes/app/src/main/java/com/agy/core/WakeLockHolder.java：
+     - 将盲判“只要存在子进程就永不释放”改为 hasActiveChildProcesses(pid) 按子进程 CPU jiffies 增量判定（仅新启动或 15s 内消耗 >=5 jiffies 的活跃子进程才保活，常驻空闲 sidecar/shell 不再锁死唤醒锁）；核心进程 CPU 活跃阈值从 12 jiffies 提升至 35 jiffies，避开闲置轮询误保活。
+
+5. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=58 / versionName="2.34.15"，通过 node --check 全量语法校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407488 bytes，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.15-arm64-release.apk (versionCode=58, 114437211 bytes, SHA-256: ea37344274b6d3fd87b8420f92b5919c47eca97224fa5b03e9e1632643cef121, arm64-v8a Release, GoFile: https://gofile.io/d/BFKIHJgp)
+
+============================================================
+十五、v2.34.16 (versionCode 59) — 收尾优化：中文选词防顿挫、动画绘制边界隔离与 WakeLock 任务引用计数化
+============================================================
+
+针对真机实测日志（agy_lag_log_20261126_1231.txt）暴露的最后 3 个小尾巴做精准收敛（零功能损失、零视觉降级、未触碰任何 Shizuku 逻辑）：
+
+1. 消除中文拼音选词上屏偶发顿挫
+   - yhoanes/web/agy_ru.js：
+     - 将 scheduleTypingEnd 默认解锁延时从 1200ms 放宽至 2800ms（按 Enter 发送与失焦仍 80–120ms 立即解除），避免九宫格/拼音挑词停顿刚好踩中 1.2 秒导致 agy-typing-active 反复开关。
+     - 彻底移除 html.agy-typing-active 下的后代通配符 `*`（#agy-gemini-pet *、#agy-pulse-strip *、#agy-pulse-backdrop *、.animate-shimmer-text *），替换为精确元素选择器，避免切换根类名触发全页样式重算。
+     - 为 watchComposer 与 dismissNotice 的 MutationObserver 补齐入口 window.__agyTypingActive 短路（#typeahead-menu 保留 O(1) getElementById 短路以保证打字时 @ / 补全弹窗正常定位）。
+   - yhoanes/web/agy_i18n.js、agy_gemini_pet.js、agy_zh.js：
+     - 将 agy:typing-end 触发的积压节点翻译 flush()、桌宠坐标重算 kickPet 与中文增强扫描全部改为 requestIdleCallback（250–300ms timeout 兜底），新输入到来自动 cancel，回调内再次校验打字态，避免解锁瞬间与选词上屏抢主线程。
+
+2. 隔离对话期动画的布局与绘制脏区（零视觉降级）
+   - yhoanes/web/agy_dashboard_ui.js：
+     - 为固定高度且 overflow:hidden 的 #agy-pulse-dock-row、#agy-pulse-pill、#agy-pulse-strip 增加 contain: layout style paint。
+   - yhoanes/web/agy_ru.css：
+     - 为 .agy-usage-spin、.animate-spin、svg.animate-spin 与 [style*="agentStateDot"] 增加 contain: layout style paint；为行内 .animate-shimmer-text 增加 contain: style，缩小对话进行期小动画的 Blink 重绘边界。
+
+3. PARTIAL_WAKE_LOCK 'agy::core' 引用计数化与精准空闲释放
+   - yhoanes/app/src/main/java/com/agy/core/WakeLockHolder.java：
+     - 新增显式任务引用计数 beginTask()/endTask()；移除 init() 与 setCoreProcess() 的无条件提前抢锁；修复 isCoreActivelyWorking() 提前 return 跳过核心 CPU 基线更新的缺陷；将闲置误判阈值收紧（核心进程 35 -> 120 jiffies / 15s，子进程 5 -> 45 jiffies / 15s，新子进程需处于运行态 R 或 >=15 jiffies，过滤掉常驻休眠的 Node MCP 与 Go GC 心跳）；所有活跃信号归零满 45 秒即释放并彻底停掉巡检线程。
+   - yhoanes/app/src/main/java/com/agy/core/CoreProcessSupervisor.java：
+     - 用 try/finally + beginTask("core_startup") / endTask("core_startup") 仅在核心启动到 ready 阶段持锁。
+   - yhoanes/app/src/main/java/com/agy/ui/MainActivity.java：
+     - 移除 onResume() 中的 WakeLockHolder.touchActivity("ui_resume")，前台亮屏浏览/打字不再无故申请 PARTIAL_WAKE_LOCK。
+
+4. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=59 / versionName="2.34.16"，通过 node --check 全量语法校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.16-arm64-release.apk (versionCode=59, 114437211 bytes, SHA-256: 601357d2cf440da41e12f39f5714d1b6c2c6cc46733ed75812f938ddef564077, arm64-v8a Release, GoFile: https://gofile.io/d/z5Bo0k7D)
+
+============================================================
+十六、v2.34.17 (versionCode 60) — 修复打开子代理/旁白标签页触发内核 GetSlashCommands 死循环崩溃（零功能损失）
+============================================================
+1. 根因与精准修复（yhoanes/web/patch_main.py -> web/main.js）
+   - 根因：打开子代理抽屉页（V6.subagentView）时，S5 与 Ohd -> L$c -> K$c 两处同时把子代理的 childCascadeId 传给 zYc -> O5a（LanguageServerService/GetSlashCommands），上游闭源 liblanguage_server.so 收到子代理 ID 后发生栈错位并触发 fatal error: unknown caller pc（exit code 2），核心重启后前端恢复该标签页又立刻重发，形成约 11 秒一次的 3 连崩死循环。
+   - 修复（零功能损失）：在 patch_main.py 新增 apply_subagent_slash_commands_patch()，不屏蔽任何 `/` 斜杠命令、工作流或 MCP 提示词，而是在 zYc 调 O5a 前将子代理 / 多层嵌套子代理 / 浏览器子代理（DYc）/ 旁白提问（sideQuestionView）的 cascadeId 向上解析为顶层主对话 ID（冷启动摘要未就绪时由 subagentView / DYc / sideQuestionView 直接透传父会话 ID 或退回空值，绝不发送子代理 ID），同时可直接命中主对话 RTK Query 缓存。
+   - 完整保留所有现有功能、UI 视觉品质与 Shizuku 逻辑，未触碰上游闭源二进制。
+
+2. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=60 / versionName="2.34.17"，通过 patch_main.py 幂等校验、node --check 语法校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，APK 内 assets/web/main.js 已核验含 __agySlashRootId，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.17-arm64-release.apk (versionCode=60, 114437211 bytes, SHA-256: 3fa084f05fa0fc4e386373e23748d36081d3ea4f9b2331be0205ec77a86d0687, arm64-v8a Release, GoFile: https://gofile.io/d/2hZDmqO4)
+
+============================================================
+十七、v2.34.18 (versionCode 61) — 根治核心 SIGSEGV 崩溃：修复 2.34.0 二进制补丁 REPL_VOICE_CFG_S2 遗留的 2.32.1 过期 BL 偏移
+============================================================
+1. 反汇编定位真正底层根因（全量审计 48 处二进制补丁词，仅此 1 处错误）
+   - 根因：yhoanes/patches/groups/gates/signatures.py 中 REPL_VOICE_CFG_S2（cortex.(*CascadeManager).ResolveRequestAgentConfig+0x1c4，地址 0x78160f4）保留了 v2.32.1 时代写死的相对跳转指令 20e42094（BL +0x839080）。在 v2.34.0 中，该跳转从 0x7816100 精准落到了 telemetry.ranWithoutPrompt+0x1a0（0x804f180，函数体中间，跳过 0x80 字节栈帧序言），导致每次 ResolveRequestAgentConfig 走入 customAgentSpec==nil 分支（包括子代理 GetSlashCommands 与语音/无 spec 请求）时，直接以脏寄存器执行 LDP 触发 SIGSEGV（addr=0xe300031d, pc=ranWithoutPrompt+0x1b0），并引发 Go 栈回溯偏移 0x80 字节报 fatal error: unknown caller pc（exit code 2）。
+   - 修复（yhoanes/patches/groups/gates/signatures.py）：核实 v2.34.0 中 (*Server).buildProductAPICustomAgentSpec 位于 0x807cc80（且确认其 ABI 仍安全接受 x0=0, x1=1, x2=0，返回 *CustomAgentSpec 到 x0，ResolveRequestAgentConfig 的栈槽 [sp,#0x138] 与回跳点 0x78160b0 均未变化），将 0x7816100 处的 BL 指令修正为 e09a2194（0x94219ae0 -> BL 0x807cc80）。
+   - 清理旧缓存 yhoanes/build/staging/language_server 并从原始 core/language_server.tar.gz 重新完整打补丁，liblanguage_server.so SHA-256 更新为 e63ec704c6e01111edfc365d0f24051f61006d702e41e4ac7b7814cb3de6b3a5（覆盖安装时 CoreInstaller 将按 manifest.json 哈希变化自动覆盖更新内核二进制）；同时保留 v2.34.17 前端缓存复用补丁，零功能损失。
+
+2. 构建与交付校验
+   - 递增 AndroidManifest.xml 至 versionCode=61 / versionName="2.34.18"，通过二进制指令解码核验（0x7816100 -> BL 0x807cc80）、APK 内 assets/runtime/manifest.json 校验与 bash yhoanes/tools/build_release_apk.sh 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，apksigner v2+v3 签名校验通过）。
+   - 发布包: Antigravity-2.34.18-arm64-release.apk (versionCode=61, 114437211 bytes, SHA-256: bf1869a8a5e1d0c0851837ba19cb94f3c668eddfac55bb277dc36d7608ba3679, arm64-v8a Release, GoFile: https://gofile.io/d/kikx8E3t)
+
+============================================================
+十八、v2.34.19 (versionCode 62) — 上下文插件 v0.9.19 升级：三段式外胶囊 UI、编排器真实路由归类/计费、全量蜂群子代理扫描与双层持久化账本
+============================================================
+1. 外观与主题适配（yhoanes/web/agy_dashboard_ui.js）
+   - 保留外层 #agy-pulse-pill 大胶囊边框和底色，内部改为 3 个可点击分段（像素猫速度 `tok/s` | 数据库图标总缓存量与命中率 `tok / %` | 上下文环与百分比 `上下文 XX%`），彻底移除小螃蟹图标。
+   - 完整保留 6 个外部 DOM 钩子 ID（#agy-pulse-dock-row / #agy-pulse-pill / #agy-pulse-strip / #agy-pulse-strip-toggle / #agy-pulse-backdrop / #agy-pulse-sheet）与主界面明暗主题动态同步，不破坏原有 90fps / 输入法防卡顿优化。
+
+2. 编排器模式与蜂群子代理统计修复（yhoanes/web/agy_dashboard_ui.js）
+   - 编排器模型归类与定价：实际路由执行模型（如 Gemini 4 Hydrogen）优先于外层编排器壳模型（如 Gemini 4 Neon），用量、USD 费用估算和周期满额容量校准均按实际执行模型归类计费，同时保留来源标记（`↳ 源自: Neon (编排)`）；升级额度校准存储键至 `agyDashV0919QuotaCal` 以清除旧的污染校准。
+   - 蜂群/多级子代理全量采集：改为带环检测的 BFS 递归发现子代理（覆盖 `steps[].invokeSubagent`、`parentConversationId`、`rootConversationId`、`battleModeMetadata.parentConversationId`、`sourceMetadata.payload.value.conversationId`、`sourceMetadata.tool.conversationId`），移除原先 12 个子代理硬截断；按每批 3 个节流拉取并纳入全局统计、单会话统计、5 小时/周期额度、内联汇总与缓存卡片按模型拆分展示，面板顶部增加 `+N 子代理模型` 标记。
+
+3. 重启缓存、删对话保留与全局去重（yhoanes/web/agy_dashboard_ui.js）
+   - 升级双层持久化账本 `agyDashV0919Ledger`（自动迁移旧 `agyDashV095StatsCache`）：近 8 天活跃明细走紧凑字符串表压缩存储，超期与已删除对话（连续 2 次非空全量轮询缺失才归档）自动折叠进永久 `archived.daily` 并保留 8 天窗口 `archived.recent8d`，配合 1.5s 空闲写入与超限自动压缩。
+   - 不再将 `stepCount > 0` 但空记录的瞬态响应写死进缓存（加 60s 重试冷却与 `GetCascadeTrajectory` 兜底）；跨主/子轨迹基于 FNV-1a base36 `rid` 全局去重（包含归档折叠期），重启冷启动自动补扫回填。
+
+4. 验证与构建交付
+   - 本地通过 `node --check` 语法检查与 21 项 Node VM 逻辑自动化断言（覆盖 15 个蜂群子代理+二级孙子代理、Neon->Hydrogen 归类与单价、单对话统计、5 小时额度、跨轨迹去重、删除对话 100% 保留及账本序列化往返、三段式外胶囊 DOM 与零螃蟹核验）。未在真机实测。
+   - 递增 AndroidManifest.xml 至 versionCode=62 / versionName="2.34.19"，完成 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，apksigner v2+v3 签名校验通过，APK 内 assets/web/agy_dashboard_ui.js 哈希与源码完全一致）。
+   - 发布包: Antigravity-2.34.19-arm64-release.apk (versionCode=62, 114445403 bytes, SHA-256: 082048715c01c64f3ad26b51f8ad98fe631a8a527c99dd61559419e1293573dd, arm64-v8a Release, GoFile: https://gofile.io/d/u3Y0QPVk)
+
+============================================================
+十九、v2.34.20 (versionCode 63) — 冷启动直读全部对话与项目、四段式外胶囊（加入统计）、同步图三悬浮气泡弹窗
+============================================================
+1. 修复冷启动不点进对话就不显示全部对话与项目（yhoanes/web/patch_main.py, yhoanes/web/main.js, yhoanes/web/agy_dashboard_ui.js）
+   - 根因：`GetAllCascadeTrajectories` 只返回已加载进 Go 内存的对话；重启刚进首页时内存为空，而首页列表来自 `JetboxSubscribeToSummaries` 写入 Redux 的 `trajectorySummaries.summaries` 与 `sidebarProjects.projects`。
+   - 修复：在 `patch_main.py` 中新增幂等补丁暴露 `window.__agyStore`；`agy_dashboard_ui.js`（v0.9.20）启动时订阅 `__agyStore` 并直读全量对话摘要（兼容 protobuf `{ seconds: BigInt, nanos }` 时间戳与数字枚举 `trajectoryType`）与项目列表（同步调用 `ListProjects`/`ReadProjects` 补全），并在 `ledger.meta` 中持久化对话与项目元数据；拉取未点开过的历史对话及蜂群子代理时自动先调 `LoadTrajectory` 按需从磁盘加载。
+
+2. UI 同步作者图三悬浮气泡浮窗 + 四段式外胶囊（yhoanes/web/agy_dashboard_ui.js）
+   - 保留外层 `#agy-pulse-pill` 大胶囊边框与底色，内部改为 4 段可点击项（像素猫速度 `tok/s` | 数据库图标缓存量/命中率 | 上下文进度环 | 柱状图图标`统计`），不放小螃蟹图标，继续跟随主界面明暗主题。
+   - 取消原来的整屏 4-Tab 大抽屉，改为紧贴胶囊上方弹出的悬浮气泡卡（点哪一项弹哪一项：速度卡对齐图三布局、缓存卡、上下文与额度卡、统计卡）；点其他分段可直接切换对应卡片，点当前分段或空白处关闭。
+   - 统计卡片顶部新增两行横向滑动筛选栏（第一行：`全部对话` + 所有项目 + `独立对话`；第二行：对应项目下的全部对话列表），支持按「全部 / 项目 / 单对话」三级过滤；修复同模型重复显示 `↳ 源自: 自己` 的问题，并收紧表格列宽防止 360px 窄屏裁掉右侧「预估」列。
+
+3. 验证与构建交付
+   - 本地通过 `patch_main.py` 幂等检查、`node --check` 语法校验、零螃蟹/全 I18N 键审计与 Node VM 模拟测试（验证冷启动空 RAM 下直读全部对话与项目、`LoadTrajectory` 按需加载、Neon->Hydrogen 路由计费与零自引用、项目/独立对话/删对话归档、4 段胶囊与 4 个悬浮卡切换）。未在真机实测。
+   - 递增 AndroidManifest.xml 至 versionCode=63 / versionName="2.34.20"，完成 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，apksigner v2+v3 签名校验通过，APK 内 `assets/web/agy_dashboard_ui.js` 与 `assets/web/main.js` 哈希与源码完全一致）。
+   - 发布包: Antigravity-2.34.20-arm64-release.apk (versionCode=63, 114449499 bytes, SHA-256: 18ae58c294beb1dbd33b4eaaec0ab38876a9480583094972b99fe1b486ea98b5, arm64-v8a Release, GoFile: https://gofile.io/d/rYd7J3qU)
+
+============================================================
+二十、v2.34.21 (versionCode 64) — 回归整屏 4 标签大抽屉与三段式胶囊、主题化重绘压缩/小桶图标、过滤假文件夹并修复点击历史对话统计为 0
+============================================================
+1. 回归并打磨整屏 4 标签底栏抽屉 + 三段式外胶囊（yhoanes/web/agy_dashboard_ui.js v0.9.21）
+   - 底部胶囊 `#agy-pulse-pill` 保留外框，内部恢复 3 段（像素猫速度 `tok/s` | 小桶数据库图标缓存量/命中率 | 上下文环与百分比 + 压缩角标），彻底移除 `统计` 分段；小桶 `.agdp-db-ico` 跟随宿主主题 `--primary`（带浅色椭圆填充），并用自定义双向对向压缩 SVG 替换原 `🗜` emoji（同时应用于胶囊角标与上下文卡），全程无螃蟹图标。
+   - 弹窗从悬浮气泡改回全宽 4 标签底栏大抽屉（`速度` | `缓存` | `上下文` | `统计`），清理双层嵌套重边框并压低 `.agds-pill` 饱和度；修复窄屏下 pill 右侧裁切、重复空状态提示与速度页 2 选 1 样式切换（极简 / 像素猫），并顺带修复旧版 `ctxColor(` 笔误（改回 `contextColor(`）。
+
+2. 过滤假文件夹与历史对话点选统计修复（yhoanes/web/agy_dashboard_ui.js）
+   - 过滤掉 `swarm/...`、`outside-of-project`、`sidecar:...` 内部路径（统一归为独立对话）及会话数为 0 的空项目；无真实带对话的项目时不渲染项目文件夹行。
+   - 修复统计页点选历史对话显示 `0 / 0次请求 / 暂无用量记录`：新增 `loadConversationStatsOnDemand` 与 `state.statsConvId`/`state.statsScopeType` 解耦（不污染底部胶囊当前对话状态，加载中显示提示），移除 `stepCount > 0` 死门限并在 `GetCascadeTrajectoryGeneratorMetadata` 返回空时兜底调用 `GetCascadeTrajectory`（含分页拉取），对 `v2.34.19` 误归档的活跃历史对话通过 `resurrectArchivedConversation` 从 `archived.daily`/`archived.recent8d` 无损退回 `ledger.active` 避免重复计数。
+
+3. 验证与构建交付
+   - 本地通过 `node --check` 语法检查、全量 I18N（148 键中英对齐）/零螃蟹/零 `🗜` 静态检查与 Node VM 自动化验证（验证假文件夹过滤、3 段胶囊与重绘 SVG 图标、4 标签抽屉、历史对话按需加载兜底与防重计复活、独立对话与全局总量精确一致）。未在真机实测。
+   - 递增 AndroidManifest.xml 至 versionCode=64 / versionName="2.34.21"，完成 64 位 arm64-v8a Release + R8 打包（classes.dex 407960 bytes，apksigner v2+v3 签名校验通过，APK 内 `assets/web/agy_dashboard_ui.js` SHA-256 `7a0b2190f6c802d81346f7a2f83ebbdf244aceda01745fa9993831ef169b1a25` 与源码完全一致）。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, 114453595 bytes, SHA-256: 46548b7e3ab6c4df15538d72a77a4106632149e4cb05cee94c2a2377ca12f5e6, arm64-v8a Release, GoFile: https://gofile.io/d/E2ZUdKNx)
+
+
+============================================================
+二十一、v2.34.21 (versionCode 64 锁定回退兼容版) — 升级底层与前端至上游 v2.35.2 (f3602c1b) + 上下文面板四大升级（防降智路由检测、天周月修复、底部竖排对话筛选、周额度与已删对话修正）
+============================================================
+1. 底层核心与前端升级至上游 v2.35.2 + f3602c1b（只保留中英文）
+   - 替换 `core/language_server.tar.gz`、`core/runtime.manifest.json`、`patches/manifest.json`、`config/app.env`（`CORE_VERSION=2.35.2`）及 `AGENTS.md`（三份同步）。
+   - 修复上游 `patches/groups/gates/signatures.py` 中 `REPL_VOICE_CFG_S2` 硬编码偏移错误：实测 `v2.35.2` `language_server` `.go.module+0xa0` 确认 `textStart=0x56950c0`、`ResolveRequestAgentConfig` Site 2 BL 地址 `0x7a831d0`、`(*Server).buildProductAPICustomAgentSpec` 入口 `0x8332bb0`（由已有 BL `0x8333160` 交叉验证），修正为准确指令 `78be2294`；`patch_runner.py` 两次验证通过且幂等（`sha256 after = 9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）。
+   - 合并上游 Android Java 修复：`AgyWebViewClient.java`（合并内部协议拦截与沙箱 iframe 放行，保留 `TranslateProxy` 与 `SidecarLoopbackProxy`）、`CustomTabLauncher.java`（仅允许 `http`/`https`）、`AppUpdateManager.java`（版本比对取 `max(installedVer, CORE_VERSION)` 避免锁定 `2.34.21` 误弹旧更新提示）、`updater-bridge.js` 与 `LogExporter.java`。跳过上游西语/阿语多语言代码，保持仅中英文。
+   - 升级 `web/main.js` 与 `web/compiled_tailwind.css` 至 `v2.35.2`，并在 `web/patch_main.py` 中将全部 5 组自定义补丁重映射到 `v2.35.2` 标识符（Providers + Extensions 设置页、吸顶用户提问含 Hooks 顺序修复、子代理/侧问斜杠命令根 ID 解析、暴露 `window.__agyStore`），两次运行幂等且 `node --check` 全部通过；验证 `agy_effort_slider.js` 所依赖的 9 个选择器标识在 `v2.35.2` 中全部完好。
+2. 上下文与用量面板四大升级（yhoanes/web/agy_dashboard_ui.js）
+   - 服务器路由与防降智检测：补全 `MODEL_PLACEHOLDER_M669`/`M525~528`/`M667`/`M681`/`M537`/`M535`/`M417~419` 及 `gemini-(4-)?flash/hydrogen/neon/carbon/argon-worker-agy` 映射；`extractChatModelMeta` 升级为 5 级证据链并读取 `plannerConfig.planExecuteConfig.executionModel` 与 `metadata.generatorModel`，不再过滤 `MODEL_PLACEHOLDER_Mxxx`；新增 `classifyRouteStatus` 识别高阶模型（Carbon/Argon/Neon/Opus/Sonnet/Pro 等）被路由到轻量工作模型（Hydrogen/Flash/Haiku/Mini/Worker）的情况，在顶部栏、上下文卡与按模型统计表格展示醒目「疑似降智路由 / 降智」提示与 `所选 → 实际执行` 路径。
+   - 同步 `ATtacK030130` v0.9.19 周额度修复与已删对话清理：`computeQuotaWindowEstimate` 优先使用当前活跃周期的混合费率而非混入重置前 7 天历史费率；`refreshConversations` 在磁盘列表权威返回后自动清理 Redux 残留的已删对话（历史用量仍保留在归档账本中）。
+   - 修复「天 / 周 / 月」日期跳跃 Bug：切换粒度自动重置锚点至今天；`天` 显示单日（`<`/`>` 步进 ±1 天）、`周` 显示单周 7 天周一到周日（`<`/`>` 步进 ±7 天）、`月` 显示单月（`<`/`>` 步进 ±1 月），并在浏览历史日期时提供一键「今」回跳按钮。
+   - 将「全部对话 / 项目筛选」整体移至统计页最底部（近 28 天活跃度下方）并彻底取消横向滑动：顶部项目/全部标签自动换行，下方对话改为清晰竖排列表（左侧完整标题 + 右侧该对话总用量，默认展示前 5 条并支持「展开全部 / 收起列表」，点击某条筛选后平滑滚回顶部查看统计，再点或点顶栏标签 `×` 可清除筛选）。
+3. 构建与发布（按用户要求锁定 versionCode=64 / versionName="2.34.21" 以便双向覆盖安装）
+   - 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` 408708 bytes，`apksigner verify` v2/v3 通过，`aapt2 dump badging` 确认为 `versionCode='64' versionName='2.34.21'`）。未在真机实测。
+   - 发布包: antigravity.apk (versionCode=64, versionName=2.34.21, 116403291 bytes, SHA-256: c2dc64ab9d6679eef9768d67d613fbae9f6633eb0a3250fa803a81edaad4a780, arm64-v8a Release, GoFile: https://gofile.io/d/HS2jKRDy)
+
+============================================================
+二十二、v2.34.21 (versionCode 64 锁定版 · 13 项功能补齐与体验大修)
+============================================================
+1. 外观自定义面板永久找回 + 新增背景壁纸（图片 / 循环视频）
+   - `yhoanes/web/patch_main.py`：`apply_appearance_brand_patch` 在 `v2.35.2` `cUb`（设置 › 外观）重新挂载 `window.__agyBrandMount`，永久写入自动补丁流程，找回主题强调色、界面缩放、Gemini 娘挂件与字体选择。
+   - `yhoanes/app/src/main/java/com/agy/ui/MainActivity.java`、`LocalAssetServer.java`、`AndroidBridge.java`、`AppHtmlInjector.java` & `yhoanes/web/agy_brand.js`、`agy_ru.css`：
+     - 新增零权限系统相册/文件选择器（`ACTION_OPEN_DOCUMENT` / `ACTION_GET_CONTENT`，支持 `image/*` 与 `video/*`），拷贝至应用私有目录 `filesDir/wallpaper/` 并通过 `/__agy_wallpaper/<file>`（支持 HTTP `Range: bytes` 206 分段流）供前端无缝循环播放视频或渲染图片壁纸。
+     - 支持实时调节壁纸透明度（10%~100%）与背景模糊（0~24px）及一键清除，后台自动暂停视频省电。
+2. 气泡色彩断层与吸顶渐变柔化（不破坏主题与边框）
+   - `yhoanes/web/agy_ru.css`：收敛 `body[data-agy-theme] .agy-user-bubble` 过宽过暗的 44px 投影晕染，保留原边框与顶部高光；吸顶提问 `.md-sticky-message-bleed::after` 改用 `isolation: isolate` + `z-index: -10` + 6 段缓动 `color-mix` 渐变消除色阶断层。
+3. 编排器模型平铺进主模型菜单 + 思考强度联动底部滑块
+   - `yhoanes/web/patch_main.py`：`apply_flatten_orchestrator_patch` 改写 `Pdd`，把编排器子菜单里的模型直接平铺进主模型选择列表并标注「编排」角标。
+   - `yhoanes/web/agy_effort_slider.js`：全面适配 `[data-testid="model-selector-orch-item"]` 点击选中、各编排模型独立档位记忆以及底部思考强度滑块实时联动。
+4. 键盘与模型弹窗交互体验 3 项优化
+   - `yhoanes/web/agy_ru.js`：当软键盘已经弹起时，点击输入框工具栏按钮或模型选择面板不再强行失焦收起键盘（键盘未弹起时保持原保护逻辑）。
+   - `yhoanes/app/src/main/java/com/agy/theme/ThemeColors.java`、`ActivityPainter.java`、`ThemeController.java`、`MainActivity.java` & `yhoanes/web/src/patches/theme_sync/notify.js`：同步页面真实背景色至原生窗口与 `rootLayout`/`webView`，消除透明键盘背后与收起瞬间的黑底闪烁。
+   - `yhoanes/web/agy_ru.css`：去除模型选择底部抽屉卡顿的上滑过渡动画，改为即时打开/关闭并适配键盘高度。
+5. 上下文面板全部对话防丢失 & 未知模型代号动态解析
+   - `yhoanes/web/agy_dashboard_ui.js`：移除 `refreshConversations` 中用 Go 内存子集 `rpcMap` 误删 Redux `snap.summaries` 的逻辑，修复重启停在主菜单只剩上次打开对话的问题；新增 `learnModelAliasesFromUserStatus` 从 `GetUserStatus` 自动学习全部 `MODEL_PLACEHOLDER_M*` 真实名称（并补全 `M536`/`M427` 等静态表）。
+6. 蜂群去实时翻译 + 点击成员在蜂群标签旁打开独立标签页
+   - `yhoanes/web/agy_swarm_zh.js`：彻底去除 Google Translate 实时正文翻译与定时器，仅保留静态界面按钮/标签中文化并补全缺失英文状态词。
+   - `yhoanes/web/patch_main.py`：`apply_swarm_member_tab_patch` 改写 `LGc` 与 `aHc`，在蜂群面板点击成员时不再切走主对话，而是在蜂群标签页右侧以 `subagentView` 标签直接打开对应子代理视图（支持多层嵌套祖先校验）。
+7. 原生 Shizuku v13 Binder 客户端 + 零超时 `rish` 桥接 + 方案一自动开启与保活无障碍
+   - 新增纯 Java 实现 `moe.shizuku.api.BinderContainer`、`com.agy.shell.ShizukuClient`、`com.agy.shell.ShizukuBinderProvider`（声明 `moe.shizuku.manager.permission.API_V23` 与 `com.agy.shizuku` Provider，ProGuard 保活），直接与 Shizuku 进程 Binder IPC 通信并支持应用内授权弹窗。
+   - `PhoneMcpServer.java` 新增带本地随机令牌（`0600`）鉴权的 `POST /shizuku/exec` 路由，`CoreEnvironment.java` 注入环境变量，`core/tools/rish` 与 `env/overlay/bin/rish` 优先走本地直连桥彻底解决命令行 `rish` 通信超时。
+   - `PhonePrefs.java`、`PhoneController.java`、`PhoneToolExecutor.java`、`MainActivity.java` & `yhoanes/web/agy_phone_ui.js`：实现方案一（通过 Shizuku 自动开启并保活无障碍服务，支持设置页状态徽标、一键授权、一键开无障碍与自动保活开关）。
+8. SafeContentFrame 沙箱子框兼容放行
+   - `AgyWebViewClient.java`：`isSandboxedSubframeHost` 放行 `usercontent.goog` 及子域，并透传请求头支持壁纸视频 Range 播放。
+9. 构建与发布（继续锁定 versionCode=64 / versionName="2.34.21"）
+   - 两次运行 `bash yhoanes/web/build.sh` 验证补丁幂等，全部 8 个主/生成 JS 文件通过 `node --check`，64 位 `arm64-v8a` Release + R8 打包成功（`classes.dex` 434236 bytes，`apksigner verify` v2/v3 通过，`aapt2 dump badging` 确认 `versionCode='64' versionName='2.34.21'`）。未在真机实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116423771 bytes, SHA-256: 5cf1975c8f38072ec98e6f8ac7213a01f7aa4bb887c8a56073a095d3094886f0, arm64-v8a Release, GoFile: https://gofile.io/d/aeWPVk1K)
+
+============================================================
+二十三、v2.34.21 (versionCode 64 锁定版 · 真机五项返修：原生底层壁纸、键盘底色同步、找回照片/视频入口、键盘保活与隐藏模型编号清洗)
+============================================================
+1. 找回输入框 `+` 菜单顶部「照片/视频」按钮（永久写入自动补丁）
+   - `yhoanes/web/patch_main.py`：新增 `apply_context_photo_picker_patch`，在 `main.js` 的 `Files` 上方插入 `Photos & Videos`（`photo_library` 图标，中文由 `agy_zh.js` 译为「照片/视频」），点击前将文件输入框 `accept` 设为 `image/*,video/*` 调起原生相册+相机选择器（`AgyMediaChooser`）；点击「文件」时重置 `accept="*/*"` 走系统文档选择器。
+2. 背景壁纸改为 Android 原生最底层渲染（彻底消除大播放三角与视频解码失败，且透明键盘背后无缝透出壁纸）
+   - 新增 `yhoanes/app/src/main/java/com/agy/ui/wallpaper/NativeWallpaperView.java`：置于 `MainActivity.rootLayout` 第 0 层（无底部 IME 内边距，全屏铺底），支持图片（API 28+ `ImageDecoder` 自动旋转与动图 + 大图防 OOM 降采样）与硬件解码循环视频（`TextureView` + `MediaPlayer` 静音无缝循环 + CenterCrop 矩阵防拉伸 + API 31+ GPU `RenderEffect` 实时高斯模糊 + 透明度调节 + 后台自动暂停/前台恢复）。
+   - `MainActivity.java` 改为仅对包裹 `WebView` 的 `webContainer` 施加底部 IME/导航栏内边距，壁纸开启时 `WebView` 背景置透明；`AndroidBridge.java` & `AppHtmlInjector.java` 暴露 `window.Android.setWallpaperStyle(opacity, blur)`；`AgyWebChromeClient.java` 重写 `getDefaultVideoPoster()` 返回 1×1 透明图全局屏蔽默认大播放三角；`agy_brand.js` 检测到原生壁纸接口时不再挂载 DOM `<video>`；`agy_ru.css` 去除开壁纸后吸顶提问栏（`.md-sticky-message-bleed`）的 82% 不透明大色块。
+3. 修复键盘底下死黑块（主题背景色真正同步至原生底层）
+   - 修复 `yhoanes/web/src/patches/theme_sync/notify.js` 中 `parseColor` 拼写错误（改为 `parseCssColor`）。
+   - 增强 `yhoanes/web/src/patches/theme_sync/resolve.js` 的 `parseCssColor`（新增 1×1 Canvas 兜底支持 `oklch`/`hsl`/`color-mix` 等 CSS Color 4 颜色）并优先读取 `--background`；`install.js` 监听 `data-agy-theme` 且不再在打字/键盘缩放期间跳过主题色同步；`agy_ru.js` 在 `updateGlassTheme` 变化时派发 `agy:brand-changed`；`index.html` 将 `html, body` 底色改为 `var(--background, var(--bg-main))`。
+4. 键盘展开时点输入框按钮不收键盘 + 彻底移除模型菜单上滑动画
+   - `yhoanes/web/agy_ru.js`：在已聚焦输入框并点击工具栏/弹窗项时设置 `keepImeUntil` 保护窗口，在 `HTMLElement.prototype.focus` 钩子中拦截弹窗非输入控件抢焦点，并移除 `scheduleCompact` 的 `__agyTypingActive` 阻断，使打字期间点 `+` 也能正常紧凑展开。
+   - `yhoanes/web/agy_ru.css`：连同 `[data-starting-style]`/`[data-ending-style]` 一并禁用模型选择抽屉的过渡动画与位移。
+5. 统计与模型菜单隐藏编号清洗（如 `Model M532`）
+   - `yhoanes/web/agy_dashboard_ui.js`：扩展 `learnModelAliasesFromUserStatus` 扫描 `orchestratorModelConfigs`/`availableModels`/`defaultOverrideModelConfig`；`formatModelName` 同时归一化历史缓存中的 `Model Mxxx` 键名并在服务器未公开名称时清晰标为 `隐藏路由 (Mxxx)`；`resolveModelTier` 与归档账本读取路径实时过一遍 `formatModelName` 刷新旧缓存，并暴露 `window.__agyFormatModelName` 供编排模型菜单复用。
+6. 构建与发布（继续锁定 versionCode=64 / versionName="2.34.21"）
+   - 两次运行 `bash yhoanes/web/build.sh` 验证补丁幂等，全部修改的 JS 文件通过 `node --check`，64 位 `arm64-v8a` Release + R8 打包成功（`classes.dex` 445092 bytes，`apksigner verify` v2/v3 通过，`aapt2 dump badging` 确认 `versionCode='64' versionName='2.34.21'`）。未在真机实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116427867 bytes, SHA-256: 51f15f32484b1c2395113ef407af6535d81b4955ec1c11151700fa0e108e4544, arm64-v8a Release, GoFile: https://gofile.io/d/nLJ9I171)
+
+============================================================
+二十四、v2.34.21 (versionCode 64 锁定版 · 真机六项体验补齐：粒子动画恢复、照片图标修复、壁纸专属排版、不闪屏关模型面板、统计自动识别当前会话与视频壁纸声音开关)
+============================================================
+1. 恢复推理等级滑块粒子与星云扫光动画
+   - `yhoanes/web/agy_ru.css`：移除模型选择抽屉通配符 `[data-testid="bottom-sheet"]:has([data-testid*="model-selector"]) *` 对内部子元素动画的禁用（仅保留抽屉本体与遮罩层无卡顿直出）。
+   - `yhoanes/web/agy_effort_slider.js` & `yhoanes/web/agy_ru.js`：移除打字态 `html.agy-typing-active` 对 `.ces-energy__sweep` 和 `.ces-star` 的动画暂停规则，键盘展开期间粒子与光流也持续运行。
+2. 修复 `+` 菜单顶部「照片/视频」按钮图标错乱（`to_lib` 截断字重叠）
+   - `yhoanes/web/patch_main.py`：`apply_context_photo_picker_patch` 将不存在于内置图标表的 `"photo_library"` 改为内置 `"image"`（对应 `TNa.ImageIcon`），并补齐自动升级分支将旧补丁的 `name:"photo_library"` 幂等替换为 `name:"image"`。
+3. 仅在开启自定义壁纸/视频时生效的专属视觉适配（未开壁纸时 100% 保持原版）
+   - `yhoanes/web/agy_ru.css`：全部新增样式严格限定在 `html[data-agy-has-wallpaper="1"]` 作用域内：
+     - 顶部标题栏独立半透托底与分层（`z-index: 20`），避免消息滚上来与标题字打架；
+     - AI 回复加柔和半透圆角阅读底卡并提升行内代码对比度，用户气泡与图片附件微透防生硬；
+     - 去掉发送框外层整条黑带与双层套框，外层全透明，仅保留单个悬浮半透发送卡片与匹配的底部统计胶囊。
+4. 不闪屏关闭模型选择面板并保持键盘不收起
+   - `yhoanes/web/agy_ru.js`：模型菜单展开时，点击面板上方遮罩空白区、下拉顶部抓手/滚动到顶部的列表、或在面板内非滑块区横向轻滑即可只收起模型面板且保持键盘不收起；同步将面板开关状态通知原生端。
+   - `yhoanes/app/src/main/java/com/agy/bridge/AndroidBridge.java`、`AppHtmlInjector.java` & `WebViewFactory.java`：新增 `dispatchKeyEventPreIme` 拦截，在三大金刚键或支持预拦截返回的设备上按返回键直接关闭模型菜单而不先收起键盘。
+5. 上下文面板「模型统计」自动识别当前会话
+   - `yhoanes/web/agy_dashboard_ui.js`：新增 `resolveCurrentConversationId` / `syncStatsScopeForCurrentConv` / `ensureConvStatsLoadedIfNeeded`，在对话内打开面板、切到模型统计页或切换会话时自动锁定统计范围为当前会话（若未加载则按需拉取），回到主菜单时自动切回「全部对话」；面板打开期间仍可手动下拉切换范围。
+6. 视频壁纸声音开关（默认静音）
+   - `yhoanes/app/src/main/java/com/agy/ui/wallpaper/NativeWallpaperView.java`、`MainActivity.java`、`AndroidBridge.java`、`AppHtmlInjector.java` & `yhoanes/web/agy_brand.js`：在外观设置壁纸面板新增「视频壁纸声音」开关（默认静音），持久化写入 `filesDir/wallpaper/style.json` 与 `localStorage`，原生 `MediaPlayer` 实时同步音量并在切后台时自动静音暂停。
+7. 构建与发布（继续锁定 versionCode=64 / versionName="2.34.21"）
+   - 两次运行 `bash yhoanes/web/build.sh` 验证补丁幂等与旧图标自动升级，全部修改的 JS 文件及 `main.js` 通过 `node --check`，确认 `photo_library` 残留为 0，64 位 `arm64-v8a` Release + R8 打包成功（`classes.dex` 446636 bytes，`apksigner verify` v2/v3 通过，`aapt2 dump badging` 确认 `versionCode='64' versionName='2.34.21'`）。未在真机实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116431963 bytes, SHA-256: f6e3932cefa3653094a288da2b71856f06e7288d9b554fbe243ce174fb9ed291, arm64-v8a Release, GoFile: https://gofile.io/d/rQ2M0gZC)
+
+============================================================
+二十五、v2.34.21 (versionCode 64 锁定版 · 真·原生 OpenGL ES 3.0 液态玻璃折射模糊 + 壁纸界面细节重做)
+============================================================
+1. 真正实现网页级光学折射、色散与实时高斯毛玻璃模糊（OpenGL ES 3.0 着色器）
+   - 新增 `yhoanes/app/src/main/java/com/agy/ui/wallpaper/LiquidGlassGlRenderer.java`：在独立 `LiquidGlassGL` 线程通过 EGL14 + GLES 3.0 驱动 `TextureView`，将参考 HTML 中的 QuartzCore 液态玻璃着色器完整移植到 Android 原生端，支持图片（含 API 28+ 动图）与硬件解码循环视频（`GL_TEXTURE_EXTERNAL_OES`）：
+     - 预分配 6 级 `GL_RGBA8` 可分离 5-tap 高斯 Mip 金字塔（`FS_BLUR`），无逐帧纹理重建开销；
+     - 移植苹果超椭圆圆角 SDF（`appleSupercircleCorner`）、四分之一圆斜角内外折射（`glassProfile`）、7-tap RGB 色散（`aberrateBackdrop`）、自适应亮度压缩、高斯投影（`appleGaussCdf`）及双侧边缘高光（`computeKeyFillHighlight`）；
+     - 新增 `uClipY` 视口上下边界柔和淡出（严格保证 `smoothstep` `edge0 < edge1`），避免滚动聊天卡片在透明顶栏或发送框下方露出断层边角。
+   - 重构 `yhoanes/app/src/main/java/com/agy/ui/wallpaper/NativeWallpaperView.java`：由 `LiquidGlassGlRenderer` 统一渲染底层壁纸与前景卡片玻璃（若极端机型 GLES 3.0 不可用则自动降级回原 `ImageView`/`TextureView`）。支持在 `filesDir/wallpaper/style.json` 持久化保存玻璃预设（`clear` 清透 / `regular` 常规 / `dark` 深邃 / `prism` 炫彩）、边缘折射强度（`0-60px`）与卡片毛玻璃模糊度（`0-16`）。
+   - `MainActivity.java`、`AndroidBridge.java`、`AppHtmlInjector.java`：向 `window.Android` 暴露 `setLiquidGlassStyle`、`setGlassRects` 与 `isLiquidGlassActive`，坐标同步直达 GL 渲染锁，跳过主线程排队延迟。
+   - `yhoanes/web/agy_brand.js`：在壁纸开启且原生 GL 可用时标记 `html[data-agy-native-glass="1"]`，通过 `scroll` / `resize` / `visualViewport` / `MutationObserver` + `rAF` 轻量追踪发送框、用户气泡、AI 回复框、回到底部圆钮与脉冲胶囊坐标；在外观设置壁纸面板新增 4 档液态玻璃风格切换与折射/模糊滑块。
+2. 仅限开启壁纸/视频时的界面细节重做（未开壁纸 100% 保持原版）
+   - `yhoanes/web/agy_ru.css`（全部规则严格限定在 `html[data-agy-has-wallpaper="1"]`）：
+     - 顶部标题栏背景与底边线彻底改为全透明（加轻量文字/图标投影防壁纸干扰）；
+     - 仅在开启壁纸/视频时取消右上角吸顶发送气泡（`.md-sticky-message-bleed` 改 `position: static`），不再悬浮遮挡 AI 正文；
+     - 隐藏写死的 48px 底部黑色渐变遮罩条，改为对滚动视口上下边缘施加柔和 `mask-image` 渐隐；
+     - 原生液态玻璃激活时将气泡/AI 卡/发送框/回底圆钮/脉冲胶囊 DOM 外壳置透明并保留排版内边距，让底层 GLES 3.0 液态玻璃直接透出；
+     - 修复行内代码（`code`）跨行硬折断字与圆角残缺，提升回复下方操作栏对比度。
+3. 构建与发布（继续锁定 versionCode=64 / versionName="2.34.21"）
+   - 两次运行 `bash yhoanes/web/build.sh` 验证幂等，`agy_brand.js` 及全部分包通过 `node --check`，64 位 `arm64-v8a` Release + R8 打包成功（`classes.dex` 483548 bytes，`apksigner verify` v2/v3 通过）。未在真机实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116452443 bytes, SHA-256: cd456761f211191b8012f73016c6fafbe4762a703cbe53dfebc688b3658b856d, arm64-v8a Release, GoFile: https://gofile.io/d/Dn5Q1WVA)
+
+============================================================
+二十六、v2.34.21 (versionCode 64 锁定版 · 消除大卡片玻璃「皱纹」噪条 + 开启壁纸时全界面统一透明玻璃化)
+============================================================
+1. 修复原生 OpenGL ES 3.0 液态玻璃边缘「皱纹 / 发老」问题（保留小胶囊/用户气泡晶莹折射与脉冲胶囊/顶部渐变）
+   - `yhoanes/app/src/main/java/com/agy/ui/wallpaper/LiquidGlassGlRenderer.java`：
+     - 将 `tempBlurTex` 的 `GL_TEXTURE_MIN_FILTER` 由 `GL_LINEAR` 改为 `GL_LINEAR_MIPMAP_NEAREST`，修复移动端 GPU 在 `textureLod(uSrc, uv, uSrcLod > 0)` 采样时被锁回 mip 0 导致中高模糊层级失效的问题；
+     - 新增 `uBackdropTexel`（按 `backdropW/backdropH` 动态计算）并按 `exp2(lod)` 缩放 `sampleSmoothMip` 偏移，同时对采样 UV 做边界 `clamp`；
+     - 修复 `FS_GLASS` 中 `blurScale` 在大卡/面板边缘陡降到 `0.35x` 引起「塑料皱纹」条纹的问题：`kind == 0/2/4` 保持全程 `1.0` 均匀细腻磨砂，`kind == 1/3` 保留柔和 `0.72~1.0`；
+     - 针对不同卡片类型分档调参（`kind == 0` 发送框、`kind == 1` 用户气泡、`kind == 2` AI 大卡/主页提示卡、`kind == 3` 悬浮按钮/脉冲胶囊/小菜单、`kind == 4` 全/半屏面板、设置页、上下文面板与左右抽屉）：大幅收敛大卡边缘折射深度、色散与黑环描边，增强均匀磨砂柔化与可读衬色。
+   - 严格保留 `#agy-pulse-pill` 独立玻璃追踪与视口顶部 `18px` 滚动渐隐效果不动。
+2. 仅限开启自定义壁纸/视频时让全界面透明玻璃化（关掉壁纸或切回正常主题 100% 恢复原版不透明）
+   - `yhoanes/web/agy_ru.js`：`updateGlassTheme` 改为监听 `data-agy-has-wallpaper` / `data-agy-native-glass` 并根据是否启用壁纸切换 `--agy-glass-surface` / `--agy-sheet-surface` / `--popover`（开启壁纸时输出半透明 `rgba`，未开壁纸时严格输出不透明 `rgb`）。
+   - `yhoanes/web/agy_brand.js`：重构 `syncGlassRectsNow`，改在 `document.body` 监听弹窗与抽屉显隐状态，扩展追踪主页卡片（`.agy-home .agy-tip-card`）、上下文面板（`#agy-pulse-sheet`）、模型选择半屏抽屉、设置页、左侧会话抽屉、右侧文件/代码/终端/子代理抽屉、提供商/扩展/MCP/自定义弹窗及浮动菜单，并精准维护 `data-agy-modal-cover` 状态（模型选择半屏展开时保留上方聊天玻璃）。
+   - `yhoanes/web/agy_ru.css`、`yhoanes/web/agy_dashboard_ui.js` & `yhoanes/web/agy_extensions.js`：全部透明与半透卡片规则严格限定在 `html[data-agy-has-wallpaper="1"]` 作用域下，覆盖主页、上下文统计面板、模型选择器、设置页及各子页面、左右侧栏与浮动弹窗；面板覆盖主聊天时使用轻遮罩并淡出底层文字防止重影；保留滑出式二级设置菜单与代码上方浮层文件树的适度半透防遮挡。
+3. 构建与发布（继续锁定 versionCode=64 / versionName="2.34.21"）
+   - 两次运行 `bash yhoanes/web/build.sh` 验证幂等，`agy_brand.js`/`agy_ru.js`/`agy_dashboard_ui.js`/`agy_extensions.js` 通过 `node --check`，64 位 `arm64-v8a` Release + R8 打包成功（`classes.dex` 484888 bytes，`apksigner verify` v2/v3 通过，`aapt dump badging` 确认 `versionCode='64' versionName='2.34.21'`）。未在真机实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 114572379 bytes, SHA-256: 5928a946d80d780dc65eb010fd7d12e14ccf999953f5ddcb6e7a20b513f8d9ef, arm64-v8a Release, GoFile: https://gofile.io/d/H2HqUmTs)
+
+============================================================
+二十七、v2.34.21 (versionCode 64 锁定版 · 同步 AI 回复框水晶液态玻璃与核心回退定位)
+============================================================
+1. AI 回复卡片同步发送气泡/发送框高透水晶玻璃效果
+   - `yhoanes/app/src/main/java/com/agy/ui/wallpaper/LiquidGlassGlRenderer.java`：将 `kind == 2`（AI 回复大卡）归入与 `kind == 0`（发送框）/ `kind == 1`（用户气泡）同一套水晶液态玻璃着色参数（高通透度、边缘柔和斜角折射、色散与亮边），同时保留滚动视口上下 `uClipY` 柔化裁切。
+   - `yhoanes/web/agy_ru.js`：同步完善 `updateGlassTheme` 与弹窗/遮罩关闭手势兼容。
+2. 排查并恢复上游 `v2.35.2` (`go1.28-20261102-RC01`) 内核
+   - 定位到此前包体回退至 114MB 及子代理页偶发 `ListTerminals`/`GetSlashCommands` 崩溃的原因：工作区内的 `core/language_server.tar.gz`（81MB）被环境快照还原回旧版 `2.34.0 / RC00`（212MB）。在打包阶段重新基于 `v2.35.2` 已修补核心（216,421,040 bytes，SHA-256 `9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）恢复打包。
+
+============================================================
+二十八、v2.34.21 (versionCode 64 锁定版 · 壁纸模式六项界面适配修复 + v2.35.2 核心分片永久锁死防回退)
+============================================================
+1. 修复开启壁纸模式后的 6 项界面适配与中文化问题
+   - 终端（bash）透明适配（`yhoanes/web/patch_main.py` & `yhoanes/web/agy_ru.css`）：在 `patch_main.py` 新增 `apply_terminal_wallpaper_patch`，改写 `rac()` 在 `data-agy-has-wallpaper="1"` 时返回透明底色（`#12141a00`/`#ffffff00`）并监听 `data-agy-has-wallpaper` 属性变化，为 `new U(...)` 终端实例开启 `allowTransparency:!0`；CSS 同步清除 `[data-testid="terminal-surface"]`/`.xterm` 实色底，保留壁纸穿透感。
+   - 蜂群（Swarm）透明适配与子 iframe 透传（`yhoanes/app/src/main/java/com/agy/ui/webview/SidecarLoopbackProxy.java`）：升级 `injectSwarmWallpaperScript()` 覆盖 `--sw-bg:transparent`、卡片半透、`mask-image` 替代实色渐隐块、清掉 `.toolbar.stuck` 大阴影，并向内嵌 `.ov-iframe` 子帧同步写入 `data-agy-has-wallpaper="1"` 与透明样式，同时保持下拉选项、Toast 与弹窗可读性。
+   - 代码查看页底部操作菜单与浮动弹窗可读性 + 中文补全（`yhoanes/web/agy_zh.js` & `yhoanes/web/agy_ru.css`）：`ZH_EXACT` 补全 `"Download File": "下载文件"`、`"Close Panel": "关闭面板"`、`"Open Blame in Code Search": "在代码搜索中查看归属"`；排除 `.agy-compact-sheet` 及各类浮动菜单/下拉/气泡浮层（`[role="menu"]`、`[data-select-popup]`、`[data-mention-menu]` 等）的纯透明规则，改用高可读半透磨砂底（深色 `0.88` / 浅色 `0.92`）防与底层文字混淆。
+   - 代码页内嵌文件树抽屉防透字打架（`yhoanes/web/agy_ru.css`）：打开 `[data-testid="in-tab-sidebar-overlay"]` 时将背后的 `.isolate` 代码区压暗至 `opacity: 0.12`，加深遮罩并给抽屉本身独立半透底色。
+   - `[≡]` 概览浮层可读性优化（`yhoanes/web/agy_ru.css`）：为 `[data-testid="overview-panel-host-overlay"]` 提供高可读半透底并清除内层实色块，展开时自动压暗底层 `[data-testid="autoscroll-viewport"]`、`[data-testid="agent-input-box"]` 与 `#agy-pulse-dock-row`（`opacity: 0.20`）。
+   - 模型选择面板遮罩错位修复（`yhoanes/web/agy_brand.js` & `yhoanes/web/agy_ru.css`）：`syncGlassRectsNow()` 改以 `[data-testid="autoscroll-viewport"]` 顶部相对坐标计算 `--agy-ms-top`（不再用整窗高度），使上方聊天列表渐隐遮罩精准对齐弹出面板上边缘。
+
+2. 彻底排查并永久锁死 v2.35.2 核心（解决跨轮次环境快照回退旧 212MB 内核的根因）
+   - 根因定位：确认 AI Studio 平台在每轮对话切换同步工作区时，会将超过单文件持久上限的 81MB `yhoanes/core/language_server.tar.gz` 还原回原始基础镜像中的旧版 `RC00` 归档（`afc67bf9...`）。
+   - 永久锁死方案：
+     - 将已验证打好全部补丁的 `v2.35.2 (go1.28-20261102-RC01)` 核心拆分为 6 个小于 15MB 的分片（`yhoanes/core/parts/v2352_ls.tar.gz.00` ~ `05`，合并 SHA-256 `f3327970441a70349d39c4eedc4ddb0816fadb4ba9e2538ed6e7ce6f009567ee`，附 `SHA256SUMS`）；
+     - 更新 `yhoanes/.gitignore` 改为追踪 `!core/parts/*`、忽略单文件大归档 `core/language_server.tar.gz`，并同步更新 `yhoanes/core/runtime.manifest.json`；
+     - 更新 `yhoanes/tools/build_release_apk.sh`：每次构建优先校验并从 `core/parts/` 拼装还原 `v2.35.2` 核心（即使平台把 `core/language_server.tar.gz` 覆盖回旧版也能自动绕过并覆盖刷新），严格校验大小 `216421040`、`go1.28-20261102-RC01` 标识、拦截 `go1.28-20261102-RC00`、执行 `patch_runner.py --no-manifest` 并核对最终 SHA-256 `9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`。
+
+3. 构建与发布（继续按用户要求保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 运行 `bash yhoanes/web/build.sh` 与 `node --check` 验证 `patch_main.py` 增量补丁、`main.js` 及全部 8 个分包语法通过；完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` 489852 bytes，`apksigner verify` v2/v3 通过，`aapt dump badging` 确认 `versionCode='64' versionName='2.34.21'`）；解包验证 APK 内 `assets/runtime/bin/liblanguage_server.so` 为 `216421040` bytes 且 SHA-256 == `9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`。未在真机/模拟器实测。
+   - 同步输出至 `yhoanes/dist/antigravity.apk` 与根目录 `Antigravity-2.34.21-arm64-release.apk`。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116456539 bytes, APK SHA-256: 9a9b14c6621f55b02e3f59b0529017337e6d38f13e99941fe350d8a108946fc0, arm64-v8a Release, GoFile: https://gofile.io/d/HxAi0ID4)
+
+============================================================
+二十九、v2.34.21 (versionCode 64 锁定版 · 移除静默改全局子进程系统设置 + 概览浮层跟随底部操作菜单液态玻璃样式)
+============================================================
+1. 移除启动时通过 Shizuku 静默修改 Android 全局系统设置的行为
+   - `yhoanes/app/src/main/java/com/agy/shell/ShizukuBridge.java`：`applyBackgroundSurvivabilityTweaksAsync()` 删除 `device_config set_sync_disabled_for_tests persistent`、`device_config put activity_manager max_phantom_processes 2147483647` 与 `settings put global settings_enable_monitor_phantom_procs false` 三条全局系统写入，仅保留针对 `com.agy` 本身的 Doze 白名单与后台 `appops` 放行，不再擅自改动开发者选项中的「停止限制子进程」。按用户要求不在设置页追加多余恢复开关。
+2. `[≡]` 概览浮层完全对齐底部操作菜单的液态玻璃与背景隐藏表现
+   - `yhoanes/web/agy_brand.js`：`syncGlassRectsNow()` 将 `[data-testid="overview-panel-host-overlay"]` 改为走与 `[data-testid="bottom-sheet"]` 相同的原生 GLES `kind: 4` 面板覆盖模式（`coverMode = "overview"`，关闭动画 `data-ending-style` 出现时立即释放），同时在 `MutationObserver` 的 `attributeFilter` 中补入 `data-starting-style` 与 `data-ending-style`，展开期间暂停绘制底层聊天卡片/输入框玻璃。
+   - `yhoanes/web/agy_ru.css`：将 `[data-testid="overview-panel-host-overlay"]` 从不透明深色弹层规则移入原生液态玻璃面板透明规则（无 GL 时回退 `--agy-sheet-surface` 磨砂），同步内层徽标/选中态半透样式；展开时将背后的 `[data-testid="overview-panel-host"] > div:first-child` 以及 `[data-testid="autoscroll-viewport"]`、`[data-testid="agent-input-box"]`、`#agy-pulse-dock-row` 彻底隐藏（`opacity: 0`），仅保留干净的壁纸轻遮罩，关闭时随 `data-ending-style` 立即平滑淡回。未开启壁纸时保持原版。
+3. 构建与发布（继续保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 运行 `bash yhoanes/web/build.sh` 与 `node --check` 校验前端产物；通过 `bash yhoanes/tools/build_release_apk.sh` 从 `core/parts/` 自动拼装并校验 `v2.35.2` 核心（`216421040` bytes，`9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`），完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `489580` bytes，字节级检查确认全局子进程限制写入命令已彻底清除，`apksigner verify` v2/v3 通过）。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116456539 bytes, APK SHA-256: d68d639a4c3e82d92bd7c247f2a5e75debdfbdb357e3a5c97bbf69f86a812c67, arm64-v8a Release, GoFile: https://gofile.io/d/IavcTBdS)
+
+
+============================================================
+三十、v2.34.21 (versionCode 64 锁定版 · 第三方模型中转全面升级 + 模型列表去前缀与右侧直切思考档位)
+============================================================
+1. 内置本地网关升级（`AgyGateway.java` & `AgyEffort.java`，不改动正文/非标准思考标签抽取）
+   - `yhoanes/app/src/main/java/com/agy/ru/AgyEffort.java`：修复三大协议的思考强度注入——OpenAI 兼容接口完整放行 `none`/`minimal`/`low`/`medium`/`high`/`xhigh`/`max`（不再丢弃 `none`/`minimal` 或强行把 `xhigh`/`max` 降成 `high`）；Anthropic 兼容接口支持 `none` 显式下发 `thinking: {"type":"disabled"}`，开启 `thinking` 时自动移除冲突的 `temperature`/`top_p`；Gemini 兼容接口修正为 `generationConfig.thinkingConfig` 正确嵌套层级（关闭传 `thinkingBudget: 0`，开启传 `thinkingLevel` + `includeThoughts: true`）。
+   - `yhoanes/app/src/main/java/com/agy/ru/AgyGateway.java`：
+     * Anthropic 兼容接口自动在 `system`/最后一个工具/最后一条用户消息上附加 `cache_control: {"type":"ephemeral"}`（遇不兼容 400 自动回退纯文本重试一次），并在流式 `message_start` 与 `message_delta` 及非流式响应中完整统计 `input_tokens`、`cache_read_input_tokens`、`cache_creation_input_tokens` 与 `output_tokens`，正确输出 `prompt_tokens` 与 `prompt_tokens_details.cached_tokens`；
+     * OpenAI 兼容接口保持流式正文原样透传（不做 `<think>` 拆分），仅在 usage 含 `prompt_cache_hit_tokens` 时补齐 `prompt_tokens_details.cached_tokens`，并在遇到 `reasoning_effort`/`stream_options` 400 拒绝时自动去掉冲突参数重试一次；
+     * 新增 429/502/503/529 退避重试与同名模型多线路自动故障切换（如 AMD国内 -> AMD海外），以及发送前自动补齐中断的 `tool_calls` 历史防下轮 400；
+     * 修复 Gemini `functionResponse.name` 映射与连续同角色消息合并，并补齐 `cachedContentTokenCount`；
+     * 修复 `handleProbeEfforts` 支持 Claude 兼容接口实际探测并携带自定义请求头。
+2. 清理冗余旧中转打包与假配置项
+   - `yhoanes/tools/build_release_apk.sh` & `yhoanes/app/src/main/java/com/agy/runtime/CoreInstaller.java`：不再将未启用的旧版 `agy-providers` Node 中转脚本打进 APK 或解压。
+   - `yhoanes/web/agy_providers.js`：移除写入 `providers.json` 的合成假连接 `__agy_relay__`；保存编辑时若仅改思考强度等元信息则直接生效、跳过不必要的核心重启；新增 `window.__agyDashboardModelName()` 供用量表区分同名不同服务商模型。
+3. 模型选择器清洗前缀 + 每一行右侧直切思考档位（方案 B，不恢复底部滑块）+ 用量表同名区分
+   - `yhoanes/web/src/patches/provider_model_groups.js`（并经 `web/build.sh` 生成产物）：移除分组标题 `text-transform: uppercase` 保留服务商原样大小写；隐藏模型列表和底部模型按钮上的 `__agyr__<id>__` 内部前缀；在每个第三方模型行右侧直接放置可点击切换的思考档位胶囊（点击直接循环切换并立刻落盘生效，不关闭面板、不重启核心，不恢复底部滑块）。
+   - `yhoanes/web/agy_dashboard_ui.js`：`formatModelName` 优先调用 `window.__agyDashboardModelName()`，多个服务商挂载同名模型时在用量表自动标注服务商名称以便区分。
+4. 构建与发布（继续保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 通过 `node --check` 与 `bash yhoanes/web/build.sh` 验证前端产物；完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `496864` bytes，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='64' versionName='2.34.21'`）；校验 APK 内 `v2.35.2` 核心（`216421040` bytes，`9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）完整无回退，确认 `assets/agy-providers/` 已移除。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116444089 bytes, APK SHA-256: b131606cf0fd373281e4cb57f830b51995d7489c49e3294fce4dff8b33e5b972, arm64-v8a Release, GoFile: https://gofile.io/d/5fQk7lHo)
+
+
+============================================================
+三十一、v2.34.21 (versionCode 64 锁定版 · 思考强度自动逐级降档与记忆上限 + 扩展缓存统计识别 + 强化限流重试与报错诊断)
+============================================================
+1. 思考强度自动逐级降档与持久化上限记忆（`yhoanes/app/src/main/java/com/agy/ru/AgyGateway.java`）
+   - OpenAI 兼容接口：遇上游 400 拒绝 `reasoning_effort` 时，先从报错信息精确提取服务商允许档位列表（修复原先 `['\"`\b]` 字符类误把 `\b` 当退格符的问题，支持带引号及 `one of/allowed/supported/expected/must be` 后的档位列举）并直接匹配不超过用户所选的最高支持档位；若报错未列出允许值，则按 `max -> xhigh -> high -> medium -> low` 自动逐级降档重试直到上游接受（仅在 `low` 仍被拒或明确提示不支持该字段时才去掉参数），并在成功后记住该模型最高支持档位；
+   - Anthropic 兼容接口：遇 `thinking`/`budget_tokens`/`max_tokens` 400 校验拒绝时，先按 `32768 -> 16384 -> 8192 -> 4096 -> 2048 -> 1024` 逐级下调预算并联动调整 `max_tokens` 重试，成功即记住上限，仅明确不支持或降到 `1024` 仍失败时才移除 `thinking`；
+   - Gemini 兼容接口：遇 `thinkingConfig`/`thinkingLevel` 400 时按 `high -> medium -> low` 逐级降档并记住上限；
+   - 新增独立持久化文件 `agy-providers/effort_caps.json`（与 `providers.json` 分离无竞态），重启后仍保留各模型实测上限与学习档位，后续再选更高档位时发送前即直接封顶到真实最高支持档位（避免重复 400）；手动点击「探测支持档位」时自动清除对应模型旧缓存重新探测。
+2. 扩展 OpenAI 兼容接口缓存命中字段识别（`yhoanes/app/src/main/java/com/agy/ru/AgyGateway.java`）
+   - 保持流式正文/思考内容原样透传（不做 `<think>` 拆分），仅在含 `"usage"` 的统计包中扩展识别常见第三方中转缓存读取字段：`prompt_cache_hit_tokens`、`cache_read_input_tokens`、`cached_tokens`、`cached_prompt_tokens`、`prompt_tokens_details.cache_read_tokens`、`input_tokens_details.cached_tokens`，统一补齐到 `prompt_tokens_details.cached_tokens`（并在 `prompt_tokens < cached_tokens` 时兜底修正 `prompt_tokens` 与 `total_tokens` 防止未缓负数）。
+3. 强化限流重试与前端报错提示（`AgyGateway.java` & `yhoanes/web/agy_error_hints.js`）
+   - 保留原有全部前端限流/重试/报错诊断提示模块，未删除任何报错提示与重试能力；
+   - `AgyGateway.java` 将可重试状态码扩展为 `408/429/500/502/503/504/524/529/0`，单线路重试提升至最多 4 轮（退避 `1.5s / 3s / 5s` 或遵循 `Retry-After` 最多等 `10s`），并修复 `Retry-After` 与轮次退避叠加双重等待的问题；
+   - `yhoanes/web/agy_error_hints.js` 补齐 529 过载 / 524 / 408 诊断识别，兜底清洗模型显示名中残留的 `__agyr__` 前缀，并将报错卡片里的旧文案（「点模型旁 ×」「模型下方思考强度旁的 ×」）更新为对应新的模型右侧思考档位标签。
+4. 构建与发布（继续保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 通过 `node --check` 与 `bash yhoanes/web/build.sh` 验证前端产物；通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `503704` bytes，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='64' versionName='2.34.21'`）；校验 APK 内 `v2.35.2` 核心（`216421040` bytes，`9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）与更新后的 `agy_error_hints.js` 及新 DEX 字符串完整无误。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116444089 bytes, APK SHA-256: f78c0347223ba436040a9b70823c61153e955fca05e996a94b217a97de62ce19, arm64-v8a Release, GoFile: https://gofile.io/d/O73ghFrr)
+
+
+============================================================
+三十二、v2.34.21 (versionCode 64 锁定版 · 修复第三方中转空白气泡/吞报错与 AMD 双协议自动择优)
+============================================================
+1. 补齐此前从旧版 `agy-relay.js` 迁移到 `AgyGateway.java` 时遗漏的 6 项关键容错修复（不做 `<think>` 正文拆分）
+   - **双协议自动择优（`dualStackCache`）**：对填成 `Claude 兼容接口 (Anthropic)` 但并非纯 `api.anthropic.com` 官方地址的中转（尤其是 AMD TokenLab `https://api.tokenlab.amd.com`），聊天与「探测支持档位」均优先自动走原生 OpenAI `/v1/chat/completions`（规避 AMD 的 Anthropic 转译层在工具调用/思考后卡死或返回空流的问题），仅在返回 `404/405/501/401/403` 时无缝回退 Anthropic `/v1/messages` 并缓存结果；
+   - **流式首包预检（`StreamOutcome`）与空流/吞报错拦截**：三大协议（OpenAI / Anthropic / Gemini）改为先读到真实正文、思考或工具调用内容后才向客户端提交 `HTTP/1.1 200 OK` 响应头；若上游在 HTTP 200 流里直接返回 `"error"` / `"type":"error"` 或空流无任何有效输出，不再静默收尾成空白气泡，而是按真实错误/限流/空流触发自动退避重试、同名线路切换或返回正确 HTTP 错误码让前端弹出报错提示卡片；已提交响应头后中途报错时也会在流尾显式输出 `[Upstream error: ...]` 提示，并保护异常 `catch` 分支不重复写入响应头；
+   - **Anthropic 协议兼容补齐**：补全 `content_block_start` 中直接携带的 `text`、`thinking` 与非空 `tool_use.input`；请求头补上 `User-Agent: Eta`；工具参数表清洗顶层 `oneOf`/`anyOf`/`allOf`；空助手历史轮补 `" "` 占位防 400；图片 `image/jpg` 规范为 `image/jpeg`；仅对非空文本块附加 `cache_control`；空用户兜底块补 `"type":"text"`；
+   - **OpenAI JSON 思考字段规范化（不拆 `<think>` 标签）**：将部分中转在 JSON 里返回的 `reasoning`/`reasoning_text`/`thinking` 键自动归并到内核可识别的 `reasoning_content`，清理 `null` 占位字段，并将旧式 `function_call` 归并成 `tool_calls`；
+   - **工具历史孤立消息清洗与永久额度错误拦截**：发送前不仅补齐缺失的 `tool` 回复，还会清理前面找不到对应 `tool_calls` 的孤立/重复 `role: "tool"` 消息；对欠费/额度耗尽类永久错误（`insufficient_quota`/`quota_exceeded` 等）直接透出提示不再空等重试；将重试参数同步至单线路最多 5 轮（多线路 3 轮）、退避 `2.5s/5s/8s/12s`、`Retry-After` 上限 `20s`。
+2. 构建与发布（继续保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `515620` bytes，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='64' versionName='2.34.21'`）；校验 APK 内 `v2.35.2` 核心（`216421040` bytes，`9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）完整无回退、无冗余 `assets/agy-providers/`、且新 DEX 包含全部修复标记。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116452281 bytes, APK SHA-256: ad41389738afdeb5fb3022463580fe41a3fe4275a0fa8fdb74ca8dc7d0ca6f84, arm64-v8a Release, GoFile: https://gofile.io/d/lO94VGTG)
+
+
+============================================================
+三十三、v2.34.21 (versionCode 64 锁定版 · 同步自定义模型能力清单到核心解决发图被吞 + 思考档位强覆盖内核默认值 + DeepSeek 思考开关与高档位输出放宽)
+============================================================
+1. 自定义模型能力清单同步至内核（`AgyEnv.java` & `AgyProviders.java` & `yhoanes/web/agy_providers.js`）
+   - `AgyEnv.syncCoreModelConfig()` 在每次内核启动（`AgyEnv.apply`）和保存自定义配置（`AgyProviders.save`）时，无损合并写入 `$HOME/.gemini/config/config.json` 的 `models.list`（保留 `plugins`/`sidecars`/`userSettings` 等原有键；关闭自定义渠道时自动清理 `models` 键）；
+   - 按 `admincontrols.ModelEntry` 结构精确写入 `modelId`、`maxTokens`、`maxOutputTokens`（DeepSeek 默认 65536、其余默认 32768，有上报值优先用上报值）、`supportsImages`、`supportedMimeTypes`（`map[string]bool`，含常见图片/PDF/视频类型）、`supportsThinking`、`thinkingBudget` 与 `supportsThoughtCirculation`，使内核走 Tier 1 本地能力清单，不再将第三方模型降级为“未知纯文本模型”而提前拦截图片或压低输出上限；
+   - `yhoanes/web/agy_providers.js` 保存编辑时新增图片/思考能力开关变化检测，改动能力开关时自动触发重启内核令新清单生效（仅调思考档位仍无需重启）。
+2. 思考强度档位强覆盖与 DeepSeek 思考参数补齐（`AgyEffort.java` & `AgyGateway.java` & `provider_model_groups.js`）
+   - `AgyEffort.java` 移除 `injectOpenAI` / `injectAnthropic` / `injectGemini` 中「请求体已有字段即跳过」的旧逻辑：只要用户在界面明确选择了思考档位（包括 `关闭/none` 到 `最大/max`），一律覆盖内核自带默认值；选择「默认」时则沿用内核/上游默认行为；
+   - `AgyGateway.java` 对 DeepSeek 系列接口在用户指定档位时同步补充 `thinking: {"type": "enabled"|"disabled"}`（开启思考时清理过低的 `top_p`），若第三方中转 400 拒绝 `thinking` 字段则自动移除并缓存跳过，同时保留 `reasoning_effort`；
+   - 当用户选择 `high` / `xhigh` / `max` 时若内核发来的 `max_tokens` / `max_completion_tokens` 低于对应下限（16384 / 24576 / 32768），自动放宽并在上游因 `max_tokens` 报 400 时回退原值重试；
+   - `yhoanes/web/src/patches/provider_model_groups.js` 补全模型右侧思考档位胶囊的 `pointerup`/`mouseup`/`touchend` 事件隔离，防止手机端点切档位时误触关闭选模型面板。
+3. 构建与发布（继续保持 versionCode=64 / versionName="2.34.21" 不递增）
+   - 通过 `bash yhoanes/web/build.sh` 与 `node --check` 校验前端产物；通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `519348` bytes，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='64' versionName='2.34.21'`）；校验 APK 内 `v2.35.2` 核心（`216421040` bytes，`9f878bb03fdf884601251cb64f1500365f34558aba8846267f2a7badd9292508`）与新 DEX/JS 标记完整。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.34.21-arm64-release.apk (versionCode=64, versionName=2.34.21, 116452281 bytes, APK SHA-256: 2397f2666f8ad3f5541f1012557dd2a08b03c5a596c5b456c15ee3fb437dd679, arm64-v8a Release, GoFile: https://gofile.io/d/QfwHCB0a)
+
+
+============================================================
+三十四、v2.37.0 (versionCode 65 · 完整升级上游 2.37.0 内核 + 界面 + 官方中英双语框架，保留 4 项实用增强，归档移除 3 项旧功能)
+============================================================
+1. 上游 `Yhoanes/antigravity-android` `v2.37.0` (`3bed933075beb53ac2f5b33ba15909c15f2811d1`) 完整升级
+   - **内核同步**：基于上游 `v2.37.0` `language_server`（`go1.28-20261102-RC01`，`223,040,224` 字节）套用完整 5 步 fail-closed 二进制补丁（eligibility/seccomp/resolv/sigill/failfast），锁定最终 SHA-256 `77cd2601bce84fcf010c25ff63fa2857e762ae178f35348ccc45b0332e987df9`，切片归档至 `yhoanes/core/parts/v2370_ls.tar.gz.00..05`（拼接 SHA-256 `bddce447c83119e48c2582c75012262f0926952772a7a508f50edc06d3b303dc`）；
+   - **Java 原生层升级**：合入上游 `AppLanguageManager`（裁剪为仅 `system`/`en`/`zh-cn`）、`UsbOtgBridgeServer`（USB OTG 桥接）、`CoreInstaller`、`CoreServerService`、`MainActivity` 与弹窗/通知多语言支持，同时完整保留 `AgyGateway`/`AgyEffort`/`AgyEnv`/`AgyProviders`/`TranslateProxy`/`SidecarLoopbackProxy` 全部已有增强；
+   - **Web 前端与补丁重映射**：同步官方 `v2.37.0` `web/main.js`、`web/compiled_tailwind.css` 与 `boot/custom-elements-guard.js`，将全部 9 项自定义补丁完整重映射到 `v2.37.0` `main.js` 压缩符号上（全部 25 处精准命中并通过二次幂等验证与 `node --check`）。
+2. 官方 `ui_i18n` 本地化框架（仅保留简体中文 `zh-cn` + 英文 `en`）
+   - 移除西语 `es`、阿语 `ar`、繁体中文 `zh-tw` 字典与 RTL 样式，仅打包英文与简体中文；
+   - 在官方引擎上融合输入/滚动保护锁与微任务空闲刷新，避免打字与滚动卡顿，并保留 `--agy-font-family` 字体联动；
+   - 通过兼容桥（`window.__agyI18n` / `window.__agyLang` / `window.__agyZhTranslate`）与 `agy-language-changed` 事件让外观品牌、第三方模型供应商、推理强度滑条、报错诊断、上下文面板等全部自研模块与官方语言切换无缝同步，并为 `agy_brand.js` 和 `agy_providers.js` 内置独立中文字典。
+3. 保留原旧汉化中 4 项顺手功能（独立维护于 `yhoanes/web/agy_enhancements.js`、`yhoanes/web/agy_swarm_zh.js`、`AgyLang.java`、`TranslateProxy.java`）
+   - ① 点击/双击行内短代码 `<code>` 一键复制并弹出提示；
+   - ② 中文模式下自动同步写入 `~/.gemini/config/rules/agy_zh_thinking_dispatch.md` 与 `AGENTS.md` 边界块（切换至英文自动清理），由官方语言切换器直接联动触发；
+   - ③ 蜂群（Swarm）侧边栏独立壳层中文汉化；
+   - ④ 主界面展开思考块后通过 `/__agy_translate` 联网自动翻译并支持「查看原文 / 恢复中文」切换。
+4. 彻底移除并不再编译打包 3 项旧功能（源码连同说明文档完整归档于 `yhoanes/archived_features/`）
+   - `yhoanes/archived_features/legacy_i18n/`：原自研 `agy_zh.js`、`agy_i18n.js`；
+   - `yhoanes/archived_features/gemini_pet/`：Gemini 娘桌面挂件 `agy_gemini_pet.js` 与 40 帧 WebP 贴纸；
+   - `yhoanes/archived_features/wallpaper_liquid_glass/`：自定义图片/循环视频壁纸与 GLES 3.0 液态玻璃原生渲染及全部 CSS/JS 片段。
+5. 构建与发布（versionCode 递增至 65，versionName 升级至 2.37.0）
+   - 通过 `bash yhoanes/web/build.sh`（二次运行验证幂等）与全部 Web `.js` 文件 `node --check` 检查；
+   - 通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `479,796` 字节，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='65' versionName='2.37.0'`）；
+   - 校验 APK 内 `assets/runtime/bin/liblanguage_server.so`（`223,040,224` 字节，SHA-256 `77cd2601bce84fcf010c25ff63fa2857e762ae178f35348ccc45b0332e987df9`）、`ui_i18n.js`、`agy_enhancements.js`、`agy_swarm_zh.js` 均完整，且确认 APK 内 0 处包含已移除的壁纸、液态玻璃、Gemini 娘挂件、旧汉化及其他语种词典，亦无 32 位库。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.37.0-arm64-release.apk (versionCode=65, versionName=2.37.0, 118278460 bytes, APK SHA-256: 6c799f4cecac3af6d0a86cc3dd2422e7c3eddb488e330acb5b92ab5d62946b7e, arm64-v8a Release, GoFile: https://gofile.io/d/ZTvHRRUm)
