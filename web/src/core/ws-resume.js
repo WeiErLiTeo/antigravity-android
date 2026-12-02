@@ -518,6 +518,11 @@ function installWebSocketResumeGuard() {
   global.addEventListener('agy:host-resume', function () {
     probeTrackedSockets('agy:host-resume');
   });
+  global.addEventListener('agy:core-soft-reloaded', function () {
+    lastStreamRecycleAt = 0;
+    lastResumeProbeAt = 0;
+    probeTrackedSockets('agy:host-resume', 3000);
+  });
   if (global.document && typeof global.document.addEventListener === 'function') {
     global.document.addEventListener('visibilitychange', function () {
       if (global.document.visibilityState === 'hidden') {

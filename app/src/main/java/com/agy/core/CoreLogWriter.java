@@ -17,10 +17,14 @@ public final class CoreLogWriter {
     }
 
     public static Writer open(File filesDir) {
+        return open(filesDir, false);
+    }
+
+    public static Writer open(File filesDir, boolean append) {
         try {
             File dir = new File(filesDir, "logs");
             dir.mkdirs();
-            return new OutputStreamWriter(new FileOutputStream(new File(dir, "core.log"), false),
+            return new OutputStreamWriter(new FileOutputStream(new File(dir, "core.log"), append),
                     Charset.forName("UTF-8"));
         } catch (Exception e) {
             Log.w(TAG, "cannot open core log", e);

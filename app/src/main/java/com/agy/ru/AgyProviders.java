@@ -6,6 +6,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import com.agy.core.CoreServerService;
 import com.agy.core.CoreServiceLauncher;
 import com.agy.ui.MainActivity;
 import java.io.BufferedReader;
@@ -21,6 +23,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 
@@ -28,6 +31,7 @@ public final class AgyProviders {
 
     private static final String TAG = "AgyProviders";
     private static volatile boolean restarting = false;
+    private static final AtomicBoolean softRestarting = new AtomicBoolean(false);
 
     private final Context ctx;
     private final ConcurrentHashMap<String, String> jobs = new ConcurrentHashMap<String, String>();
@@ -187,6 +191,49 @@ public final class AgyProviders {
                 worker.start();
             }
         });
+    }
+
+    @JavascriptInterface
+    public void softRestartCore() {
+        if (!softRestarting.compareAndSet(false, true)) return;
+        final Handler mainHandler = new Handler(Looper.getMainLooper());
+        final Runnable unlockGuard = new Runnable() {
+            @Override
+            public void run() {
+                softRestarting.set(false);
+            }
+        };
+        mainHandler.postDelayed(unlockGuard, 12_000L);
+
+        final Runnable onReady = new Runnable() {
+            @Override
+            public void run() {
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mainHandler.removeCallbacks(unlockGuard);
+                        softRestarting.set(false);
+                        MainActivity act = MainActivity.activeActivity;
+                        if (act != null && !act.isFinishing()) {
+                            WebView wv = act.getWebView();
+                            if (wv != null) {
+                                wv.evaluateJavascript(
+                                        "window.dispatchEvent(new CustomEvent('agy:core-soft-reloaded',{detail:{ts:Date.now()}}));",
+                                        null
+                                );
+                            }
+                        }
+                    }
+                });
+            }
+        };
+
+        boolean accepted = CoreServerService.requestSoftRestartCore(onReady);
+        if (!accepted) {
+            mainHandler.removeCallbacks(unlockGuard);
+            softRestarting.set(false);
+            restartCore();
+        }
     }
 
     private static String[] doFetch(String type, String baseUrl, String apiKey, String headersJson) {

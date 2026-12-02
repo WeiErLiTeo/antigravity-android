@@ -11,6 +11,7 @@ import com.agy.util.ProcessUtils;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.Writer;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Supervises the core for its whole life. One pass = install, launch, wait for
@@ -28,6 +29,8 @@ public final class CoreProcessSupervisor {
 
     private volatile Process process;
     private volatile boolean stopping = false;
+    private final AtomicBoolean softRestarting = new AtomicBoolean(false);
+    private volatile Runnable onSoftRestartReady = null;
     private Thread worker;
 
     public CoreProcessSupervisor(Context context, RuntimeManager runtime,
@@ -45,6 +48,8 @@ public final class CoreProcessSupervisor {
 
     public void stop() {
         stopping = true;
+        softRestarting.set(false);
+        onSoftRestartReady = null;
         WakeLockHolder.setCoreProcess(null);
         destroy(process);
         if (worker != null) {
@@ -52,18 +57,48 @@ public final class CoreProcessSupervisor {
         }
     }
 
+    /**
+     * Intentionally respawns the core process in place with the same port and
+     * csrf_token, without touching {@link CoreRuntimeState#lastError},
+     * {@link CoreRuntimeState#restarting}, {@link CoreRuntimeState#serverUrl},
+     * or {@link CoreRuntimeState#readyGeneration} (so MainActivity never flashes
+     * the splash or reloads WebView).
+     */
+    public boolean requestSoftRestart(Runnable onReady) {
+        Process proc = this.process;
+        if (proc == null || this.stopping) {
+            return false;
+        }
+        if (!softRestarting.compareAndSet(false, true)) {
+            if (onReady != null) {
+                this.onSoftRestartReady = onReady;
+            }
+            return true;
+        }
+        this.onSoftRestartReady = onReady;
+        destroy(proc);
+        return true;
+    }
+
     private void runCore() {
         int attempt = 0;
+        boolean softRespawn = false;
         while (!stopping) {
-            Writer log = CoreLogWriter.open(appContext.getFilesDir());
+            final boolean isSoftPass = softRespawn;
+            softRespawn = false;
+            Writer log = CoreLogWriter.open(appContext.getFilesDir(), isSoftPass);
             try {
-                CoreRuntimeState.lastError = null;
-                CoreRuntimeState.restarting = false;
+                if (!isSoftPass) {
+                    CoreRuntimeState.lastError = null;
+                    CoreRuntimeState.restarting = false;
+                }
                 Process proc;
                 boolean ready;
                 WakeLockHolder.beginTask("core_startup");
                 try {
-                    proc = CoreLauncher.launch(runtime, appContext.getFilesDir());
+                    proc = isSoftPass
+                            ? CoreLauncher.launchFast(runtime, appContext.getFilesDir())
+                            : CoreLauncher.launch(runtime, appContext.getFilesDir());
                     process = proc;
                     WakeLockHolder.setCoreProcess(proc);
 
@@ -73,12 +108,14 @@ public final class CoreProcessSupervisor {
                     streamer.setDaemon(true);
                     streamer.start();
 
-                    ready = waitForReady(proc, log);
+                    ready = waitForReady(proc, log, isSoftPass);
                 } finally {
                     WakeLockHolder.endTask("core_startup");
                 }
 
                 if (!ready) {
+                    softRestarting.set(false);
+                    this.onSoftRestartReady = null;
                     if (stopping) {
                         break;
                     }
@@ -93,6 +130,17 @@ public final class CoreProcessSupervisor {
                     break;
                 }
 
+                if (isSoftPass) {
+                    Runnable cb = this.onSoftRestartReady;
+                    if (cb != null) {
+                        this.onSoftRestartReady = null;
+                        try {
+                            cb.run();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+
                 long readyAt = System.currentTimeMillis();
                 try {
                     proc.waitFor();
@@ -101,7 +149,18 @@ public final class CoreProcessSupervisor {
                 }
                 WakeLockHolder.setCoreProcess(null);
                 if (stopping) {
+                    softRestarting.set(false);
+                    this.onSoftRestartReady = null;
                     break;
+                }
+
+                if (softRestarting.compareAndSet(true, false)) {
+                    Log.i(TAG, "intentional soft restart: respawning core immediately with same csrf_token");
+                    CoreLogWriter.writeLine(log, "intentional soft restart: respawning core");
+                    CoreLogWriter.closeQuietly(log);
+                    log = null;
+                    softRespawn = true;
+                    continue;
                 }
 
                 int code = ProcessUtils.exitCode(proc);
@@ -131,6 +190,8 @@ public final class CoreProcessSupervisor {
                 log = null;
                 sleepInterruptible(delay);
             } catch (Exception e) {
+                softRestarting.set(false);
+                this.onSoftRestartReady = null;
                 if (stopping) {
                     break;
                 }
@@ -145,7 +206,7 @@ public final class CoreProcessSupervisor {
         }
     }
 
-    private boolean waitForReady(Process proc, Writer log) {
+    private boolean waitForReady(Process proc, Writer log, boolean isSoftRespawn) {
         long start = System.currentTimeMillis();
         String csrf = runtime.getCsrfToken();
         int port = CoreRuntimeState.httpsPort;
@@ -165,11 +226,16 @@ public final class CoreProcessSupervisor {
             if (CoreReadyProbe.probeOnce(port)) {
                 CoreRuntimeState.lastError = null;
                 CoreRuntimeState.restarting = false;
-                CoreRuntimeState.readyGeneration++;
+                if (!isSoftRespawn || CoreRuntimeState.readyGeneration == 0) {
+                    CoreRuntimeState.readyGeneration++;
+                }
                 CoreRuntimeState.serverUrl = CoreUrl.startUrl(port, csrf);
                 String safeUrl = CoreUrl.startUrl(port);
-                Log.i(TAG, "core ready: " + safeUrl);
-                CoreLogWriter.writeLine(log, "core ready: " + safeUrl);
+                String readyMsg = isSoftRespawn
+                        ? "core soft-restarted ready: " + safeUrl
+                        : "core ready: " + safeUrl;
+                Log.i(TAG, readyMsg);
+                CoreLogWriter.writeLine(log, readyMsg);
                 return true;
             }
         }

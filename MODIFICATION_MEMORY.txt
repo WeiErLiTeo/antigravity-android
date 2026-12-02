@@ -761,3 +761,26 @@
    - 通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `479,796` 字节，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='65' versionName='2.37.0'`）；
    - 校验 APK 内 `assets/runtime/bin/liblanguage_server.so`（`223,040,224` 字节，SHA-256 `77cd2601bce84fcf010c25ff63fa2857e762ae178f35348ccc45b0332e987df9`）、`ui_i18n.js`、`agy_enhancements.js`、`agy_swarm_zh.js` 均完整，且确认 APK 内 0 处包含已移除的壁纸、液态玻璃、Gemini 娘挂件、旧汉化及其他语种词典，亦无 32 位库。未在真机/模拟器实测。
    - 发布包: Antigravity-2.37.0-arm64-release.apk (versionCode=65, versionName=2.37.0, 118278460 bytes, APK SHA-256: 6c799f4cecac3af6d0a86cc3dd2422e7c3eddb488e330acb5b92ab5d62946b7e, arm64-v8a Release, GoFile: https://gofile.io/d/ZTvHRRUm)
+
+
+============================================================
+三十五、v2.37.0 (versionCode 65 锁定版 · 同步 Gemini Mirror v5.2.1 + 新增零黑屏约 0.3 秒静默软重启内核能力)
+============================================================
+1. 同步拉取 `WeiErLiTeo/antigravity-android` `main` (`b5c9e20`) 中的 Gemini Mirror `v5.2.1` 全套文件
+   - 更新前端扩展 `yhoanes/web/extensions/gemini-mirror/index.js`、`manifest.json`（版本号 `5.2.1`，同步会话后自动优先调用新增的静默软重启接口，不存在时自动回退传统重启）；
+   - 更新服务端自定义包 `agy_webui_custom_pack/gemini_mirror_backend/{agy-db-sync.ts, mirror-store.ts, server.ts, GEMINI_MIRROR_V5.2.1_AND_APK_SOFT_RESTART_GUIDE.md}`。
+2. 实现 APK 零黑屏静默软重启内核通道（完全保留原有全量 `restartCore()` 通道不动）
+   - `yhoanes/app/src/main/java/com/agy/core/CoreLogWriter.java`：新增 `open(File, boolean append)` 重载（原 `open(File)` 保持默认清空），软重启拉起内核时采用追加写入，防止覆盖掉「主动软重启」日志记录；
+   - `yhoanes/app/src/main/java/com/agy/core/CoreLauncher.java`：新增 `launchFast(RuntimeManager, File)`，软重启复用已校验就绪的内核与环境路径、跳过重复磁盘安装检查，并在缺失时自动回退完整 `launch()`；
+   - `yhoanes/app/src/main/java/com/agy/core/CoreProcessSupervisor.java`：新增 `softRestarting` 标记与 `requestSoftRestart(Runnable onReady)`，主动杀掉旧内核进程后走快速分支（无报错、无退避等待、不清空服务地址、不触发界面崩溃重试）；额外修复关键问题——`waitForReady(..., isSoftRespawn)` 在软重启就绪且已有有效代次时不再递增 `readyGeneration`，防止主界面轮询误判为首次就绪而延迟 1 秒闪黑屏并整页重载；
+   - `yhoanes/app/src/main/java/com/agy/core/CoreServerService.java`：保存 `activeSupervisor` 静态引用并对外暴露 `requestSoftRestartCore(Runnable onReady)`；
+   - `yhoanes/app/src/main/java/com/agy/ru/AgyProviders.java`：原有 `restartCore()` 100% 保留给换源与备份使用；新增 `@JavascriptInterface public void softRestartCore()`（带防并发锁与 12 秒兜底解锁，就绪后向前端派发 `agy:core-soft-reloaded` 自定义事件；若底层未受理则自动回退 `restartCore()`）；
+   - `yhoanes/web/src/core/ws-resume.js`：监听 `agy:core-soft-reloaded` 事件，立即清零流回收/探活冷却并原地无缝重连长连接（刷新会话列表、不重载整个网页）。
+3. 恢复意外回退的 `v2.37.0` 补丁脚本与配置
+   - 打包阶段检查发现 `yhoanes/patches/` 下 6 个补丁脚本、`yhoanes/config/app.env`、`yhoanes/config/AGENTS.md`（及两处拷贝）与 `yhoanes/core/runtime.manifest.json` 此前曾回退为 `v2.35.2` 版本，已从上游 `Yhoanes/antigravity-android@3bed933075beb53ac2f5b33ba15909c15f2811d1` 精准还原并重新生成 `v2.37.0` 校验清单。
+4. 构建与发布（按要求锁定 versionCode=65 / versionName="2.37.0" 不升级，便于真机实测若遇异常直接回退）
+   - 通过 `bash yhoanes/web/build.sh` 与 `node --check` 校验全部前端产物及 `gemini-mirror/index.js`；
+   - 通过 `bash yhoanes/tools/build_release_apk.sh` 完成 64 位 `arm64-v8a` Release + R8 打包（`classes.dex` `481,864` 字节，`apksigner verify` v2/v3 通过，`aapt2` 确认 `versionCode='65' versionName='2.37.0'`）；
+   - 校验 APK 内 `assets/runtime/bin/liblanguage_server.so`（`223,040,224` 字节，SHA-256 `77cd2601bce84fcf010c25ff63fa2857e762ae178f35348ccc45b0332e987df9`）、`gemini-mirror` `v5.2.1`、`bridge.core.js` 中的 `agy:core-soft-reloaded` 以及 `classes.dex` 中的 `softRestartCore` 与 `restartCore` 符号均完整，0 个禁用残留文件。未在真机/模拟器实测。
+   - 发布包: Antigravity-2.37.0-arm64-release.apk (versionCode=65, versionName=2.37.0, 118278460 bytes, APK SHA-256: 747a6e618299a68c66798c836afc670549e3a88b8d26ef9c464072b6f214feb5, arm64-v8a Release, GoFile: https://gofile.io/d/XEg4WogX)
+

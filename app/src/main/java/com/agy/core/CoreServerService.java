@@ -17,6 +17,12 @@ import com.agy.usb.UsbOtgBridgeServer;
 public final class CoreServerService extends Service {
 
     private static final String TAG = "CoreServer";
+    private static volatile CoreProcessSupervisor activeSupervisor;
+
+    public static boolean requestSoftRestartCore(Runnable onReady) {
+        CoreProcessSupervisor sup = activeSupervisor;
+        return sup != null && sup.requestSoftRestart(onReady);
+    }
 
     private RuntimeManager runtime;
     private OpenUrlWatcher openUrlWatcher;
@@ -52,6 +58,7 @@ public final class CoreServerService extends Service {
         usbOtgBridge.start();
 
         supervisor = new CoreProcessSupervisor(this, runtime, openUrlWatcher);
+        activeSupervisor = supervisor;
         supervisor.start();
 
         new ShizukuBridge(this).applyBackgroundSurvivabilityTweaksAsync();
@@ -60,6 +67,9 @@ public final class CoreServerService extends Service {
     @Override
     public void onDestroy() {
         // Intentional stop: the watchdog must not treat the exit as a crash.
+        if (activeSupervisor == supervisor) {
+            activeSupervisor = null;
+        }
         if (supervisor != null) {
             supervisor.stop();
         }

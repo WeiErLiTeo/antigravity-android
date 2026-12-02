@@ -24,4 +24,21 @@ public final class CoreLauncher {
         runtime.applyEnvironment(pb);
         return pb.start();
     }
+
+    /**
+     * Fast in-place respawn for intentional soft restarts: skips redundant
+     * runtime/web/bridge checks since the core is already installed and verified
+     * in the current session. Falls back to full {@link #launch} if needed.
+     */
+    public static Process launchFast(RuntimeManager runtime, File filesDir) throws IOException {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(runtime.coreCommand());
+            pb.directory(filesDir);
+            pb.redirectErrorStream(true);
+            runtime.applyEnvironment(pb);
+            return pb.start();
+        } catch (IllegalStateException missing) {
+            return launch(runtime, filesDir);
+        }
+    }
 }
