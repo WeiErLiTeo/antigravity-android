@@ -161,6 +161,8 @@ export class MirrorStore {
   private activeConvId: string | undefined;
   private activeTurnByConv = new Map<string, string>();
   private lastMarkMsByConv = new Map<string, number>();
+  private pendingReloads = new Map<string, { timer: ReturnType<typeof setTimeout>; payload: MirrorPushPayload }>();
+  private readonly reloadQuietMs = 7000;
 
   constructor(stateDir: string) {
     this.database = openDatabase(stateDir);
@@ -168,6 +170,51 @@ export class MirrorStore {
       .prepare("select id from mirror_conversations order by updated_at desc limit 1")
       .get() as { id: string } | undefined;
     this.activeConvId = latest?.id;
+  }
+
+  markMcpActivity(): void {
+    if (this.pendingReloads.size === 0) return;
+    for (const [convId, entry] of this.pendingReloads.entries()) {
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => {
+        this.flushPendingReload(convId);
+      }, this.reloadQuietMs);
+    }
+  }
+
+  private scheduleReloadNotice(convId: string, payload: MirrorPushPayload): void {
+    const existing = this.pendingReloads.get(convId);
+    if (existing) {
+      clearTimeout(existing.timer);
+      payload = {
+        ...payload,
+        appendedSteps: Math.max(Number(existing.payload.appendedSteps ?? 0), Number(payload.appendedSteps ?? 0)),
+      };
+    }
+    const timer = setTimeout(() => {
+      this.flushPendingReload(convId);
+    }, this.reloadQuietMs);
+    this.pendingReloads.set(convId, { timer, payload });
+  }
+
+  private flushPendingReload(convId: string): void {
+    const entry = this.pendingReloads.get(convId);
+    if (!entry) return;
+    try {
+      const row = this.database.sqlite
+        .prepare("select count(*) as cnt from mirror_events where conv_id = ? and tool_status = 'running'")
+        .get(convId) as { cnt?: number } | undefined;
+      if (Number(row?.cnt ?? 0) > 0) {
+        entry.timer = setTimeout(() => {
+          this.flushPendingReload(convId);
+        }, this.reloadQuietMs);
+        return;
+      }
+    } catch {
+      // ignore db read errors during flush
+    }
+    this.pendingReloads.delete(convId);
+    this.broadcast({ ...entry.payload, ts: Date.now() });
   }
 
   getActiveConvId(): string | undefined {
@@ -353,18 +400,19 @@ export class MirrorStore {
       });
       this.lastMarkMsByConv.set(id, Date.now());
     }
-    if (input.assistantReply && input.assistantReply.trim()) {
+    const hasReply = Boolean(input.assistantReply && input.assistantReply.trim());
+    if (hasReply) {
       this.insertEvent({
         convId: id,
         turnId,
         role: "assistant",
         kind: "message",
-        content: input.assistantReply.trim(),
+        content: input.assistantReply!.trim(),
         thoughtSummary: (input.thoughtSummary || "").trim(),
         thinkMs: this.computeThinkGapMs(id),
       });
     }
-    this.syncToNativeDb(id);
+    this.syncToNativeDb(id, { notifyReload: hasReply });
     this.syncHistoryMarkdown(id);
     return this.getConversationSummary(id) ?? conv;
   }
@@ -405,39 +453,43 @@ export class MirrorStore {
       this.lastMarkMsByConv.set(targetId, Date.now());
       added += 1;
     }
-    if (input.assistantReply && input.assistantReply.trim()) {
+    const hasReply = Boolean(input.assistantReply && input.assistantReply.trim());
+    if (hasReply) {
       this.insertEvent({
         convId: targetId,
         turnId,
         role: "assistant",
         kind: "message",
-        content: input.assistantReply.trim(),
+        content: input.assistantReply!.trim(),
         thoughtSummary: (input.thoughtSummary || "").trim(),
         thinkMs: this.computeThinkGapMs(targetId),
       });
       added += 1;
     }
     if (added > 0) {
-      this.syncToNativeDb(targetId);
+      this.syncToNativeDb(targetId, { notifyReload: hasReply });
       this.syncHistoryMarkdown(targetId);
     }
     return { convId: targetId, added };
   }
 
-  syncToNativeDb(convId: string): NativeDbSyncResult | null {
+  syncToNativeDb(convId: string, opts?: { notifyReload?: boolean }): NativeDbSyncResult | null {
     try {
       const data = this.getConversation(convId);
       if (!data) return null;
-      const res = syncConversationToAgyNativeDb(data.conversation, data.events, {
+      const shouldNotify = opts?.notifyReload === true;
+      const res = syncConversationToAgyNativeDb(data.conversation, data.events, shouldNotify ? {
         onInMemoryStale: (notice) => {
-          this.broadcast({
+          const totalDelta = Math.max(notice.appendedSteps, notice.totalSteps - notice.memorySteps);
+          this.scheduleReloadNotice(convId, {
             type: "native_reload_needed",
             convId,
             ...notice,
+            appendedSteps: totalDelta,
             ts: Date.now(),
           });
         },
-      });
+      } : undefined);
       if (res && !data.conversation.linkedCascadeId) {
         this.database.sqlite
           .prepare("update mirror_conversations set linked_cascade_id = ? where id = ?")
@@ -453,7 +505,7 @@ export class MirrorStore {
     const convs = this.listConversations(100);
     const out: NativeDbSyncResult[] = [];
     for (const c of convs) {
-      const res = this.syncToNativeDb(c.id);
+      const res = this.syncToNativeDb(c.id, { notifyReload: false });
       this.syncHistoryMarkdown(c.id);
       if (res) out.push(res);
     }
@@ -511,6 +563,7 @@ export class MirrorStore {
   }
 
   startToolEvent(toolName: string, summary: string, mcpSessionId?: string): { convId: string; eventId: number } {
+    this.markMcpActivity();
     const convId = this.ensureActiveConv();
     const turnId = this.currentTurnId(convId, false);
     const thinkMs = this.computeThinkGapMs(convId);
@@ -578,7 +631,8 @@ export class MirrorStore {
       createdAt: String(existing.created_at ?? now),
     };
     this.broadcast({ type: "event_updated", convId: params.convId, event: updated });
-    this.syncToNativeDb(params.convId);
+    this.markMcpActivity();
+    this.syncToNativeDb(params.convId, { notifyReload: false });
   }
 
   private mapConvRow(row: Record<string, unknown>): MirrorConversation {
@@ -744,6 +798,10 @@ export class MirrorStore {
   }
 
   close(): void {
+    for (const entry of this.pendingReloads.values()) {
+      clearTimeout(entry.timer);
+    }
+    this.pendingReloads.clear();
     this.listeners.clear();
     this.database.close();
   }

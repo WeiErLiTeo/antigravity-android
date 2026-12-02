@@ -1,12 +1,13 @@
 {
   "id": "gemini-mirror",
   "name": "Gemini 网页端镜像",
-  "version": "5.1.0",
+  "version": "5.2.1",
   "author": "Local",
-  "description": "100% 纯原生 .db 版：支持侧边栏实时推送、本机沙箱重启服务，以及已打开对话收到代理新消息时一键 2 秒热重载内核（不断服务与隧道）。",
+  "description": "100% 纯原生 .db 版：支持侧边栏实时推送、7 秒静默防抖提示、一键热重载内核（不断服务与隧道）。",
   "entry": "index.js",
   "defaultEnabled": true,
   "capabilities": [
-    "overlay"
+    "overlay",
+    "events"
   ]
 }

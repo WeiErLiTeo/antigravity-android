@@ -2,7 +2,7 @@
   "use strict";
 
   var ID = "gemini-mirror";
-  var VERSION = "5.1.0";
+  var VERSION = "5.2.1";
   var BASE = "http://127.0.0.1:7676/local-mirror";
   var HEALTH_URL = "http://127.0.0.1:7676/healthz";
   var STREAM_URL = BASE + "/stream";
@@ -54,7 +54,9 @@
   }
 
   function triggerCoreHotRestart(force) {
-    if (!window.AgyProviders || typeof window.AgyProviders.restartCore !== "function") {
+    var hasSoftNative = Boolean(window.AgyProviders && typeof window.AgyProviders.softRestartCore === "function");
+    var hasFullNative = Boolean(window.AgyProviders && typeof window.AgyProviders.restartCore === "function");
+    if (!hasSoftNative && !hasFullNative) {
       showToast("当前环境未暴露热重启内核接口，请手动重开应用", true);
       return false;
     }
@@ -65,7 +67,19 @@
       return false;
     }
     removeReloadPill();
-    showToast("正在热重启内核（约 2-3 秒，服务与隧道保持在线）...");
+    if (hasSoftNative) {
+      showToast("正在无黑屏静默重载内核...");
+      try {
+        window.AgyProviders.softRestartCore();
+        return true;
+      } catch (e) {
+        if (!hasFullNative) {
+          showToast("静默重载内核调用失败：" + String(e), true);
+          return false;
+        }
+      }
+    }
+    showToast("正在热重载内核（服务与隧道保持在线）...");
     try {
       window.AgyProviders.restartCore();
       return true;
@@ -77,14 +91,15 @@
 
   function renderReloadPill(notice) {
     if (!mounted) return;
+    var delta = Math.max(1, Number(notice.appendedSteps || 1));
     if (pendingReload && pendingReload.cascadeId === notice.cascadeId) {
-      pendingReload.added += Math.max(1, Number(notice.appendedSteps || 1));
+      pendingReload.added = delta;
       pendingReload.title = notice.title || pendingReload.title;
     } else {
       pendingReload = {
         cascadeId: notice.cascadeId || "",
         title: (notice.title || "当前对话").trim(),
-        added: Math.max(1, Number(notice.appendedSteps || 1))
+        added: delta
       };
     }
 
@@ -100,7 +115,7 @@
       el.innerHTML =
         '<span class="agy-gm-rp-dot"></span>' +
         '<span class="agy-gm-rp-text"></span>' +
-        '<button type="button" class="agy-gm-rp-btn">2秒热重载</button>' +
+        '<button type="button" class="agy-gm-rp-btn">热重载</button>' +
         '<button type="button" class="agy-gm-rp-close" aria-label="关闭">×</button>';
       el.querySelector(".agy-gm-rp-btn").onclick = function (ev) {
         ev.stopPropagation();
@@ -115,7 +130,7 @@
 
     var txt = el.querySelector(".agy-gm-rp-text");
     if (txt) {
-      txt.textContent = "「" + shortTitle + "」新代理消息 (+" + pendingReload.added + ")";
+      txt.textContent = "「" + shortTitle + "」代理已完成 (+" + pendingReload.added + ")";
     }
   }
 
@@ -276,7 +291,7 @@
     name: "Gemini 网页端镜像",
     version: VERSION,
     author: "Local",
-    description: "100% 纯原生 .db 版：支持侧边栏实时推送、本机沙箱重启服务，以及已打开对话收到代理新消息时一键 2 秒热重载内核（不断服务与隧道）。",
+    description: "100% 纯原生 .db 版：支持侧边栏实时推送、7 秒静默防抖提示、一键热重载内核（不断服务与隧道）。",
     defaultEnabled: true,
     capabilities: ["overlay", "events"],
     actions: [

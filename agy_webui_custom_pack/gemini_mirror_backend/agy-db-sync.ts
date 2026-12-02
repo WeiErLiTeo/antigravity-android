@@ -447,12 +447,15 @@ function rebuildSummariesPbFile(sumDb: DatabaseSync): void {
   }
 }
 
-interface LiveLsEndpoint {
+export interface LiveLsEndpoint {
+  pid?: number;
   httpPort: number;
+  httpsPort?: number;
   csrfToken: string;
+  startedAtMs?: number;
 }
 
-function findRunningLanguageServer(): LiveLsEndpoint | null {
+export function findRunningLanguageServer(): LiveLsEndpoint | null {
   try {
     if (!existsSync(DAEMON_DIR)) return null;
     const files = readdirSync(DAEMON_DIR)
@@ -466,9 +469,9 @@ function findRunningLanguageServer(): LiveLsEndpoint | null {
       .sort((a, b) => b.mtime - a.mtime);
 
     for (const item of files.slice(0, 6)) {
-      let info: { pid?: number; httpPort?: number; csrfToken?: string } | null = null;
+      let info: { pid?: number; httpPort?: number; httpsPort?: number; csrfToken?: string } | null = null;
       try {
-        info = JSON.parse(readFileSync(item.p, "utf8")) as { pid?: number; httpPort?: number; csrfToken?: string };
+        info = JSON.parse(readFileSync(item.p, "utf8")) as { pid?: number; httpPort?: number; httpsPort?: number; csrfToken?: string };
       } catch {
         continue;
       }
@@ -476,7 +479,13 @@ function findRunningLanguageServer(): LiveLsEndpoint | null {
       if (info.pid) {
         try { process.kill(info.pid, 0); } catch { continue; }
       }
-      return { httpPort: info.httpPort, csrfToken: info.csrfToken };
+      return {
+        pid: info.pid,
+        httpPort: info.httpPort,
+        httpsPort: info.httpsPort,
+        csrfToken: info.csrfToken,
+        startedAtMs: item.mtime || undefined,
+      };
     }
   } catch {
     // ignore
